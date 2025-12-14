@@ -76,6 +76,8 @@ export function TaskTypeModal({ projectId, task, onClose, onSaved }: TaskTypeMod
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
+          // Convert empty string to null for date fields to avoid DB errors
+          due_date: formData.due_date || null,
           project_id: projectId,
           task_type: taskType,
           task_config: taskConfig,

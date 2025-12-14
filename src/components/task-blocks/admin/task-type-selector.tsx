@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui'
 import { TASK_TYPE_METADATA, ClientTaskType } from '@/types'
 
 // Map task type icons to css.gg icon names
+// Reference: https://css.gg/ - all icons use gg-{name} class
 const taskTypeIconMap: Record<string, string> = {
   FileText: 'file-document',
   Link: 'link',
@@ -14,7 +15,7 @@ const taskTypeIconMap: Record<string, string> = {
   Lightbulb: 'bulb',
   Image: 'image',
   LinkIcon: 'link',
-  Key: 'key-hole',
+  Key: 'keyhole',  // Note: no hyphen in css.gg
   FileCheck: 'file-document',
   Share2: 'share',
   Users: 'user-list',

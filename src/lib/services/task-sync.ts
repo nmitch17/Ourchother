@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/admin'
+import { createAdminClient } from '@/lib/supabase/admin'
 import type {
   ClientTask,
   TaskResponseData,
@@ -30,7 +30,7 @@ export async function syncTaskData(
   task: ClientTask,
   responseData: TaskResponseData
 ): Promise<SyncResult> {
-  const supabase = createClient()
+  const supabase = createAdminClient()
   const taskType = task.task_type
 
   try {
@@ -61,7 +61,7 @@ export async function syncTaskData(
  * Sync client info to the clients table
  */
 async function syncClientInfo(
-  supabase: ReturnType<typeof createClient>,
+  supabase: ReturnType<typeof createAdminClient>,
   projectId: string,
   data: ClientInfoTaskResponse
 ): Promise<SyncResult> {
@@ -99,7 +99,7 @@ async function syncClientInfo(
  * Sync project info to the projects table
  */
 async function syncProjectInfo(
-  supabase: ReturnType<typeof createClient>,
+  supabase: ReturnType<typeof createAdminClient>,
   projectId: string,
   data: ProjectInfoTaskResponse
 ): Promise<SyncResult> {
@@ -139,7 +139,7 @@ async function syncProjectInfo(
  * Sync budget selection to the projects table
  */
 async function syncBudget(
-  supabase: ReturnType<typeof createClient>,
+  supabase: ReturnType<typeof createAdminClient>,
   projectId: string,
   data: BudgetTaskResponse
 ): Promise<SyncResult> {
@@ -167,7 +167,7 @@ export async function createTaskNotification(
   task: ClientTask,
   projectName: string
 ): Promise<void> {
-  const supabase = createClient()
+  const supabase = createAdminClient()
 
   await supabase.from('admin_notifications').insert({
     type: 'task_completed',

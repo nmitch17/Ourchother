@@ -33,6 +33,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={`${dmSans.variable} ${cormorantGaramond.variable}`} suppressHydrationWarning>
+      <head>
+        <link rel="stylesheet" href="https://unpkg.com/css.gg@2.0.0/icons/all.css" />
+      </head>
       <body className="antialiased">
         <ThemeProvider>
           {children}
