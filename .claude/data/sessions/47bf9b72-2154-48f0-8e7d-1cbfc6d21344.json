@@ -1,0 +1,8 @@
+{
+  "session_id": "47bf9b72-2154-48f0-8e7d-1cbfc6d21344",
+  "prompts": [
+    "In the production app, the home page is still redirecting to /login when not logged in. Stop this. We all non-(admin) routes to be unprotected",
+    "/document ",
+    "/pr "
+  ]
+}

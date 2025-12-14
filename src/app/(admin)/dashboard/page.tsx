@@ -156,13 +156,13 @@ export default function DashboardPage() {
         <Card className="hover-lift">
           <CardContent className="py-5">
             <p className="text-sm text-[var(--muted)] mb-1">Pending</p>
-            <p className={`${serif.className} text-4xl font-medium text-[var(--accent)]`}>{pendingProjects.length}</p>
+            <p className={`${serif.className} text-4xl font-medium  text-[var(--foreground)]`}>{pendingProjects.length}</p>
           </CardContent>
         </Card>
         <Card className="hover-lift">
           <CardContent className="py-5">
             <p className="text-sm text-[var(--muted)] mb-1">Pipeline Value</p>
-            <p className={`${serif.className} text-4xl font-medium text-emerald-600`}>{formatCurrency(totalProjectValue)}</p>
+            <p className={`${serif.className} text-4xl font-medium  text-[var(--foreground)]`}>{formatCurrency(totalProjectValue)}</p>
           </CardContent>
         </Card>
         <Card className="hover-lift">

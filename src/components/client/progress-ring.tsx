@@ -1,5 +1,6 @@
 'use client'
 
+import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
 interface ProgressRingProps {
@@ -41,7 +42,7 @@ export function ProgressRing({
         />
 
         {/* Progress circle */}
-        <circle
+        <motion.circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -50,21 +51,27 @@ export function ProgressRing({
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          className="transition-all duration-1000 ease-out"
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 1, ease: 'easeOut' }}
         />
       </svg>
 
       {/* Center content */}
       {showLabel && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <motion.div
+          className="absolute inset-0 flex flex-col items-center justify-center"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5, delay: 0.3 }}
+        >
           <span className="text-2xl font-semibold text-[var(--foreground)]">
             {Math.round(progress)}%
           </span>
           {label && (
             <span className="text-xs text-[var(--muted)] mt-0.5">{label}</span>
           )}
-        </div>
+        </motion.div>
       )}
     </div>
   )

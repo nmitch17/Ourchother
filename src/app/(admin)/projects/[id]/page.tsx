@@ -3,10 +3,11 @@
 import { useState, useEffect, use } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Button, Card, CardHeader, CardContent, Badge, Input, Textarea, Select } from '@/components/ui'
+import { Button, Card, CardHeader, CardContent, Badge, Input, Textarea, Select, Icon } from '@/components/ui'
 import { formatDate, formatCurrency, formatRelativeTime, cn } from '@/lib/utils'
+import { TaskTypeModal } from '@/components/task-blocks'
 import type { Project, Milestone, Task, ClientTask, MilestoneStatus, TaskStatus, ClientTaskStatus, ClientTaskPriority, OnboardingSubmission } from '@/types'
-import { OURCHOTHER_CLIENT_ID } from '@/types'
+import { OURCHOTHER_CLIENT_ID, TASK_TYPE_METADATA } from '@/types'
 
 const statusVariant = {
   pending: 'warning',
@@ -1411,13 +1412,18 @@ function ClientTasksTab({
               <CardContent className="py-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       {task.status === 'completed' && (
-                        <span className="text-green-600">✓</span>
+                        <Icon name="check" className="w-4 h-4 text-green-600" />
                       )}
                       <h3 className={cn('font-medium', task.status === 'completed' && 'line-through text-gray-400')}>
                         {task.title}
                       </h3>
+                      {task.task_type && task.task_type !== 'blank' && (
+                        <Badge variant="info">
+                          {TASK_TYPE_METADATA.find(m => m.type === task.task_type)?.label || task.task_type}
+                        </Badge>
+                      )}
                       <Badge variant={clientTaskPriorityVariant[task.priority]}>
                         {task.priority}
                       </Badge>
@@ -1468,7 +1474,7 @@ function ClientTasksTab({
       )}
 
       {showModal && (
-        <ClientTaskModal
+        <TaskTypeModal
           projectId={project.id}
           task={editingClientTask}
           onClose={() => { setShowModal(false); setEditingClientTask(null) }}
@@ -1479,7 +1485,7 @@ function ClientTasksTab({
   )
 }
 
-// Client Task Modal
+// Legacy Client Task Modal - DEPRECATED, use TaskTypeModal instead
 function ClientTaskModal({
   projectId,
   task,
