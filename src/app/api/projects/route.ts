@@ -12,6 +12,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status')
     const clientId = searchParams.get('client_id')
     const excludeClientId = searchParams.get('exclude_client_id')
+    const excludeArchived = searchParams.get('exclude_archived')
 
     let query = supabase
       .from('projects')
@@ -26,6 +27,9 @@ export async function GET(request: NextRequest) {
     }
     if (excludeClientId) {
       query = query.neq('client_id', excludeClientId)
+    }
+    if (excludeArchived === 'true') {
+      query = query.is('archived_at', null)
     }
 
     const { data, error, count } = await query

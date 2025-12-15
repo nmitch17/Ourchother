@@ -7,7 +7,7 @@ import Link from 'next/link'
 function getAvailableDates(): Date[] {
   const dates: Date[] = []
   const today = new Date()
-  let current = new Date(today)
+  const current = new Date(today)
   current.setDate(current.getDate() + 1) // Start from tomorrow
 
   while (dates.length < 10) {

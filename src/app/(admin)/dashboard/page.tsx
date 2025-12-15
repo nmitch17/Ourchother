@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Cormorant_Garamond } from 'next/font/google'
 import { Card, CardHeader, CardContent, Badge, Button } from '@/components/ui'
 import { formatDate, formatRelativeTime, formatCurrency } from '@/lib/utils'
-import type { Project, OnboardingSubmission, Task, Milestone, ClientTask } from '@/types'
+import type { Project, AdminNotification } from '@/types'
 
 const serif = Cormorant_Garamond({
   subsets: ['latin'],
@@ -18,11 +18,12 @@ const statusVariant = {
   on_hold: 'warning',
   completed: 'default',
   cancelled: 'error',
+  archived: 'default',
 } as const
 
 interface InboxItem {
   id: string
-  type: 'submission' | 'client_task_done' | 'overdue' | 'blocked'
+  type: 'client_task_done' | 'overdue' | 'blocked'
   title: string
   subtitle: string
   timestamp: string
@@ -32,52 +33,60 @@ interface InboxItem {
 
 export default function DashboardPage() {
   const [projects, setProjects] = useState<Project[]>([])
-  const [submissions, setSubmissions] = useState<OnboardingSubmission[]>([])
+  const [notifications, setNotifications] = useState<AdminNotification[]>([])
   const [loading, setLoading] = useState(true)
   const [inboxItems, setInboxItems] = useState<InboxItem[]>([])
 
   useEffect(() => {
-    Promise.all([fetchProjects(), fetchSubmissions()]).then(() => {
+    const fetchProjects = async () => {
+      try {
+        const res = await fetch('/api/projects')
+        const { data } = await res.json()
+        setProjects(data || [])
+        return data
+      } catch (err) {
+        console.error('Failed to fetch projects:', err)
+        return []
+      }
+    }
+
+    const fetchNotifications = async () => {
+      try {
+        const res = await fetch('/api/admin/notifications?unread_only=true&limit=10')
+        const { data } = await res.json()
+        setNotifications(data || [])
+        return data || []
+      } catch (err) {
+        console.error('Failed to fetch notifications:', err)
+        return []
+      }
+    }
+
+    Promise.all([fetchProjects(), fetchNotifications()]).then(() => {
       setLoading(false)
     })
   }, [])
 
-  const fetchProjects = async () => {
-    try {
-      const res = await fetch('/api/projects')
-      const { data } = await res.json()
-      setProjects(data || [])
-      return data
-    } catch (err) {
-      console.error('Failed to fetch projects:', err)
-      return []
-    }
-  }
-
-  const fetchSubmissions = async () => {
-    try {
-      const res = await fetch('/api/onboarding/submissions?status=pending')
-      const { data } = await res.json()
-      setSubmissions(data || [])
-
-      // Convert pending submissions to inbox items
-      const submissionItems: InboxItem[] = (data || []).map((s: OnboardingSubmission) => ({
-        id: s.id,
-        type: 'submission' as const,
-        title: 'New submission',
-        subtitle: s.data?.name || s.data?.business_name || 'Unnamed',
-        timestamp: s.submitted_at,
-        link: `/onboarding/submissions/${s.id}`,
-        priority: 'high' as const,
+  // Build inbox items from notifications
+  useEffect(() => {
+    const notificationItems: InboxItem[] = notifications
+      .filter(n => n.type === 'task_completed')
+      .map((n: AdminNotification) => ({
+        id: n.id,
+        type: 'client_task_done' as const,
+        title: n.title,
+        subtitle: n.project?.name || 'Unknown project',
+        timestamp: n.created_at,
+        link: n.project_id ? `/projects/${n.project_id}?tab=client-tasks` : '/projects',
+        priority: 'medium' as const,
       }))
 
-      setInboxItems(submissionItems)
-      return data
-    } catch (err) {
-      console.error('Failed to fetch submissions:', err)
-      return []
-    }
-  }
+    // Sort by timestamp (newest first)
+    const allItems = notificationItems
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+
+    setInboxItems(allItems)
+  }, [notifications])
 
   // Calculate stats
   const activeProjects = projects.filter(p => p.status === 'active')
@@ -133,13 +142,10 @@ export default function DashboardPage() {
                     {inboxItems.length} item{inboxItems.length > 1 ? 's' : ''} need your attention
                   </p>
                   <p className="text-sm text-[var(--muted)]">
-                    {submissions.length} pending submission{submissions.length !== 1 ? 's' : ''}
+                    {notifications.filter(n => n.type === 'task_completed').length > 0 && `${notifications.filter(n => n.type === 'task_completed').length} completed task${notifications.filter(n => n.type === 'task_completed').length !== 1 ? 's' : ''}`}
                   </p>
                 </div>
               </div>
-              <Link href="/onboarding">
-                <Button size="sm">View All</Button>
-              </Link>
             </div>
           </CardContent>
         </Card>
@@ -156,13 +162,13 @@ export default function DashboardPage() {
         <Card className="hover-lift">
           <CardContent className="py-5">
             <p className="text-sm text-[var(--muted)] mb-1">Pending</p>
-            <p className={`${serif.className} text-4xl font-medium text-[var(--accent)]`}>{pendingProjects.length}</p>
+            <p className={`${serif.className} text-4xl font-medium  text-[var(--foreground)]`}>{pendingProjects.length}</p>
           </CardContent>
         </Card>
         <Card className="hover-lift">
           <CardContent className="py-5">
             <p className="text-sm text-[var(--muted)] mb-1">Pipeline Value</p>
-            <p className={`${serif.className} text-4xl font-medium text-emerald-600`}>{formatCurrency(totalProjectValue)}</p>
+            <p className={`${serif.className} text-4xl font-medium  text-[var(--foreground)]`}>{formatCurrency(totalProjectValue)}</p>
           </CardContent>
         </Card>
         <Card className="hover-lift">
@@ -178,7 +184,7 @@ export default function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <h2 className={`${serif.className} text-xl font-medium text-[var(--foreground)]`}>Inbox</h2>
-            <Link href="/onboarding" className="text-sm text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors">
+            <Link href="/inbox" className="text-sm text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors">
               View all →
             </Link>
           </CardHeader>
@@ -197,17 +203,32 @@ export default function DashboardPage() {
                 {inboxItems.slice(0, 5).map((item) => (
                   <Link key={item.id} href={item.link}>
                     <div className="py-3 hover:bg-[var(--accent-light)] -mx-6 px-6 cursor-pointer transition-colors">
-                      <div className="flex items-start justify-between">
-                        <div>
+                      <div className="flex items-start gap-3">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                          item.type === 'client_task_done'
+                            ? 'bg-green-100 text-green-600'
+                            : 'bg-[var(--accent-light)] text-[var(--accent)]'
+                        }`}>
+                          {item.type === 'client_task_done' ? (
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                            </svg>
+                          ) : (
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 9v.906a2.25 2.25 0 01-1.183 1.981l-6.478 3.488M2.25 9v.906a2.25 2.25 0 001.183 1.981l6.478 3.488m8.839 2.51l-4.66-2.51m0 0l-1.023-.55a2.25 2.25 0 00-2.134 0l-1.022.55m0 0l-4.661 2.51" />
+                            </svg>
+                          )}
+                        </div>
+                        <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-[var(--foreground)]">{item.title}</span>
                             {item.priority === 'high' && (
                               <Badge variant="error" className="text-xs">!</Badge>
                             )}
                           </div>
-                          <p className="text-sm text-[var(--muted)]">{item.subtitle}</p>
+                          <p className="text-sm text-[var(--muted)] truncate">{item.subtitle}</p>
                         </div>
-                        <span className="text-xs text-[var(--muted)]">
+                        <span className="text-xs text-[var(--muted)] flex-shrink-0">
                           {formatRelativeTime(item.timestamp)}
                         </span>
                       </div>

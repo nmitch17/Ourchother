@@ -1,0 +1,12 @@
+{
+  "session_id": "6b7f4317-b0c9-4f7e-9c9d-56c0d37b91d6",
+  "prompts": [
+    "/implement specs/refactor-coherence-plan.md",
+    "I'm getting an error on the list projects page: ## Error Type\nConsole Error\n\n## Error Message\nError fetching projects: \"invalid input value for enum project_status: \\\"archived\\\"\"\n\n\n    at fetchProjects (src/app/(admin)/projects/page.tsx:71:17)\n\n## Code Frame\n  69 |\n  70 |       if (error) {\n> 71 |         console.error('Error fetching projects:', error.message)\n     |                 ^\n  72 |         return\n  73 |       }\n  74 |\n\nNext.js version: 16.0.7 (Turbopack)\n\\\n\\\nWhen I load the page, there are no projects displayed. When I click \"show archived\" they all show up, then when I unclick \"show archived\" they stay displayed.",
+    "Reenable the archiv filter and just run the migration.",
+    "I want to see a gantt chart at the top of the admin project details page",
+    "make the sidebar icons a standard size, make the links semibold, and make the sidebar collapsible, and the main canvas resizes on collapse/expand.",
+    "Comment this out",
+    "/commit "
+  ]
+}

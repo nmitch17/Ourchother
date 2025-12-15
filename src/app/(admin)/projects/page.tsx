@@ -19,6 +19,7 @@ const statusVariant = {
   on_hold: 'warning',
   completed: 'default',
   cancelled: 'error',
+  archived: 'default',
 } as const
 
 const statusOptions = [
@@ -41,10 +42,11 @@ export default function ProjectsPage() {
   const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState('')
   const [clientTypeFilter, setClientTypeFilter] = useState('')
+  const [showArchived, setShowArchived] = useState(false)
 
   useEffect(() => {
     fetchProjects()
-  }, [statusFilter, clientTypeFilter])
+  }, [statusFilter, clientTypeFilter, showArchived])
 
   const fetchProjects = async () => {
     setLoading(true)
@@ -56,6 +58,10 @@ export default function ProjectsPage() {
         params.set('client_id', OURCHOTHER_CLIENT_ID)
       } else if (clientTypeFilter === 'external') {
         params.set('exclude_client_id', OURCHOTHER_CLIENT_ID)
+      }
+      // Only show archived if toggle is on
+      if (!showArchived) {
+        params.set('exclude_archived', 'true')
       }
 
       const res = await fetch(`/api/projects?${params.toString()}`)
@@ -91,7 +97,7 @@ export default function ProjectsPage() {
       </div>
 
       {/* Filters */}
-      <div className="flex gap-4 mb-6">
+      <div className="flex items-center gap-4 mb-6">
         <div className="w-48">
           <Select
             options={statusOptions}
@@ -106,6 +112,15 @@ export default function ProjectsPage() {
             onChange={(e) => setClientTypeFilter(e.target.value)}
           />
         </div>
+        <label className="flex items-center gap-2 text-sm text-[var(--muted)] cursor-pointer ml-auto">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+            className="rounded border-gray-300 text-[var(--accent)] focus:ring-[var(--accent)]"
+          />
+          Show archived
+        </label>
       </div>
 
       {/* Projects List */}

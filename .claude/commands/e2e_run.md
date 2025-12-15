@@ -1,13 +1,13 @@
 # Execute E2E Test Plan with Parallel Agents
 
-Execute the E2E test plan at the specified path using Playwright MCP tools, **spawning parallel agents** for independent test sections to maximize efficiency.
+Execute the E2E test plan at the specified path using dev-browser skill, **spawning parallel agents** for independent test sections to maximize efficiency.
 
 ## Test Plan Location
 $ARGUMENTS
 
 ## Instructions
 
-You are executing an E2E test plan using Playwright MCP. This command uses **parallel agent execution** to run independent test sections concurrently.
+You are executing an E2E test plan using dev-browser skill. This command uses **parallel agent execution** to run independent test sections concurrently.
 
 ### Phase 1: Load, Parse, and Analyze Test Plan
 
@@ -82,7 +82,7 @@ Execute E2E tests for sections [X, Y, Z] from the test plan.
 - Section Z: [Name] - Tests [3.1, 3.2, 3.3]
 
 ## Execution Instructions
-1. Use Playwright MCP tools for all browser interactions
+1. Use dev-browser skill for all browser interactions
 2. Take screenshots: .claude/data/screenshots/{feature}-{section}-{test}-[before|after].png
 3. For each test, report: PASS ✅ | FAIL ❌ | SKIPPED ⚠️
 4. If a test fails, document the failure but continue to next test
@@ -185,24 +185,6 @@ After all agents complete, aggregate their results:
 ### Screenshots Location
 `.claude/data/screenshots/`
 ```
-
-## Playwright MCP Tools Quick Reference
-
-| Tool | Purpose |
-|------|---------|
-| `browser_navigate` | Navigate to a URL |
-| `browser_snapshot` | Get page accessibility tree with element refs |
-| `browser_take_screenshot` | Capture visual state to file |
-| `browser_click` | Click an element (requires ref from snapshot) |
-| `browser_type` | Type text into an element |
-| `browser_fill_form` | Fill multiple form fields at once |
-| `browser_press_key` | Press keyboard key (Enter, Tab, etc.) |
-| `browser_select_option` | Select dropdown option |
-| `browser_wait_for` | Wait for text to appear/disappear |
-| `browser_console_messages` | Check for JS errors |
-| `browser_hover` | Hover over an element |
-| `browser_resize` | Change viewport size |
-| `browser_tabs` | Manage multiple browser tabs |
 
 ## Important Guidelines
 

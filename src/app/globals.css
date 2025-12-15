@@ -1,4 +1,4 @@
-@import 'https://unpkg.com/css.gg/icons/all.css';
+/* css.gg icons loaded via <link> in layout.tsx */
 @import "tailwindcss";
 
 :root {

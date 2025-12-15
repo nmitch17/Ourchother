@@ -1,0 +1,6 @@
+{
+  "session_id": "8b5fd181-7279-4ec4-8ec4-10a4650bbee7",
+  "prompts": [
+    "The task cards still don't have inline inputs on desktop. They are still stacked vertically. Make the overall width of the page content wider, and make the client task cards have the correct input. We also need to add a new card type: Text field. This card has a text area field like in the previous mockup along with a \"submit & complete\" button to finish the task. Use the dev-browser skill to confirm all task types have correct formatting, messaging and input types."
+  ]
+}

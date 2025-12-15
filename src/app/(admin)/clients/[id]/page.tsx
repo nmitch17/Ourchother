@@ -18,6 +18,7 @@ const statusVariant = {
   on_hold: 'warning',
   completed: 'default',
   cancelled: 'error',
+  archived: 'default',
 } as const
 
 export default function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {

@@ -12,7 +12,7 @@ interface GanttChartProps {
 }
 
 export function GanttChart({ milestones, startDate, endDate, className }: GanttChartProps) {
-  const { totalDays, today, todayPosition, sortedMilestones } = useMemo(() => {
+  const { totalDays, todayPosition, sortedMilestones } = useMemo(() => {
     const start = new Date(startDate)
     const end = new Date(endDate)
     const now = new Date()
@@ -21,28 +21,29 @@ export function GanttChart({ milestones, startDate, endDate, className }: GanttC
     const daysSinceStart = Math.ceil((now.getTime() - start.getTime()) / (1000 * 60 * 60 * 24))
     const position = Math.max(0, Math.min(100, (daysSinceStart / total) * 100))
 
-    // Sort milestones by due date
+    // Sort milestones by start date, then by due date
     const sorted = [...milestones].sort((a, b) => {
-      if (!a.due_date) return 1
-      if (!b.due_date) return -1
-      return new Date(a.due_date).getTime() - new Date(b.due_date).getTime()
+      const aStart = a.start_date || a.due_date
+      const bStart = b.start_date || b.due_date
+      if (!aStart) return 1
+      if (!bStart) return -1
+      return new Date(aStart).getTime() - new Date(bStart).getTime()
     })
 
     return {
       totalDays: total,
-      today: now,
       todayPosition: position,
       sortedMilestones: sorted
     }
   }, [milestones, startDate, endDate])
 
-  const getMilestonePosition = (dueDate: string | null) => {
-    if (!dueDate) return 100
+  const getDatePosition = (date: string | null) => {
+    if (!date) return null
     const start = new Date(startDate)
     const end = new Date(endDate)
-    const due = new Date(dueDate)
+    const target = new Date(date)
     const total = end.getTime() - start.getTime()
-    const elapsed = due.getTime() - start.getTime()
+    const elapsed = target.getTime() - start.getTime()
     return Math.max(0, Math.min(100, (elapsed / total) * 100))
   }
 
@@ -51,16 +52,16 @@ export function GanttChart({ milestones, startDate, endDate, className }: GanttC
       case 'complete': return 'bg-[#3d6b4f]'
       case 'in_progress': return 'bg-[var(--accent)]'
       case 'blocked': return 'bg-[#b54a3c]'
-      default: return 'bg-[var(--muted)]'
+      default: return 'bg-[var(--accent-light)] border border-[var(--accent)]/30'
     }
   }
 
-  const getStatusBorderColor = (status: Milestone['status']) => {
+  const getStatusTextColor = (status: Milestone['status']) => {
     switch (status) {
-      case 'complete': return 'border-[#3d6b4f]'
-      case 'in_progress': return 'border-[var(--accent)]'
-      case 'blocked': return 'border-[#b54a3c]'
-      default: return 'border-[var(--muted)]'
+      case 'complete': return 'text-[#3d6b4f]'
+      case 'in_progress': return 'text-[var(--accent)]'
+      case 'blocked': return 'text-[#b54a3c]'
+      default: return 'text-[var(--accent)]/70'
     }
   }
 
@@ -92,23 +93,8 @@ export function GanttChart({ milestones, startDate, endDate, className }: GanttC
 
   return (
     <div className={cn('relative', className)}>
-      {/* Timeline track */}
-      <div className="relative h-3 bg-[var(--border)] rounded-full overflow-hidden">
-        {/* Progress fill */}
-        <div
-          className="absolute inset-y-0 left-0 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-hover)] rounded-full transition-all duration-500"
-          style={{ width: `${todayPosition}%` }}
-        />
-
-        {/* Today marker */}
-        <div
-          className="absolute top-1/2 -translate-y-1/2 w-3 h-3 bg-white border-2 border-[var(--accent)] rounded-full shadow-sm z-10 transition-all duration-300"
-          style={{ left: `${todayPosition}%`, transform: `translateX(-50%) translateY(-50%)` }}
-        />
-      </div>
-
-      {/* Month labels */}
-      <div className="relative h-6 mt-1">
+      {/* Month labels at top */}
+      <div className="relative h-6 mb-2">
         {monthMarkers.map((marker, idx) => (
           <span
             key={idx}
@@ -120,83 +106,125 @@ export function GanttChart({ milestones, startDate, endDate, className }: GanttC
         ))}
       </div>
 
-      {/* Milestones */}
-      <div className="mt-6 space-y-3">
+      {/* Work stream bars */}
+      <div className="space-y-3">
         {sortedMilestones.map((milestone, index) => {
-          const position = getMilestonePosition(milestone.due_date)
+          const startPos = getDatePosition(milestone.start_date)
+          const endPos = getDatePosition(milestone.due_date)
+          const hasSpan = startPos !== null && endPos !== null
+          const markerPosition = endPos ?? startPos ?? 50
           const isComplete = milestone.status === 'complete'
           const isInProgress = milestone.status === 'in_progress'
-          const isPast = position < todayPosition
 
           return (
             <div
               key={milestone.id}
-              className="relative flex items-center gap-4 animate-fade-in-up"
+              className="relative animate-fade-in-up"
               style={{ animationDelay: `${index * 50}ms` }}
             >
-              {/* Milestone marker and connecting line */}
-              <div className="relative flex-shrink-0 w-32">
-                <div className="flex items-center gap-2">
-                  {/* Status dot */}
-                  <div className={cn(
-                    'w-2.5 h-2.5 rounded-full flex-shrink-0 transition-all duration-300',
-                    getStatusColor(milestone.status),
-                    isInProgress && 'ring-4 ring-[var(--accent-light)] animate-pulse'
-                  )} />
-
-                  {/* Milestone name */}
-                  <span className={cn(
-                    'text-sm font-medium truncate transition-colors',
-                    isComplete ? 'text-[var(--muted)] line-through' : 'text-[var(--foreground)]'
-                  )}>
-                    {milestone.name}
-                  </span>
-                </div>
+              {/* Work stream name */}
+              <div className="flex items-center gap-2 mb-1">
+                <div className={cn(
+                  'w-2 h-2 rounded-full flex-shrink-0',
+                  getStatusColor(milestone.status),
+                  isInProgress && 'animate-pulse'
+                )} />
+                <span className={cn(
+                  'text-sm font-medium',
+                  isComplete ? 'text-[var(--muted)] line-through' : 'text-[var(--foreground)]'
+                )}>
+                  {milestone.name}
+                </span>
               </div>
 
-              {/* Timeline bar for this milestone */}
-              <div className="flex-1 relative h-6 flex items-center">
-                {/* Track */}
-                <div className="absolute inset-x-0 h-1 bg-[var(--border)] rounded-full" />
+              {/* Timeline bar */}
+              <div className="relative h-6 ml-4">
+                {/* Background track */}
+                <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-1 bg-[var(--border)] rounded-full" />
 
-                {/* Fill to milestone position */}
+                {/* Today marker (vertical line) */}
                 <div
-                  className={cn(
-                    'absolute h-1 rounded-full transition-all duration-500',
-                    isComplete ? 'bg-[#3d6b4f]' : isPast ? 'bg-[var(--accent)]' : 'bg-[var(--border)]'
-                  )}
-                  style={{ width: `${Math.min(position, todayPosition)}%` }}
-                />
-
-                {/* Milestone marker on track */}
-                <div
-                  className={cn(
-                    'absolute w-4 h-4 rounded-full border-2 bg-[var(--surface)] transition-all duration-300',
-                    getStatusBorderColor(milestone.status),
-                    isComplete && 'bg-[#3d6b4f] border-[#3d6b4f]'
-                  )}
-                  style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
+                  className="absolute top-0 bottom-0 w-0.5 bg-[var(--accent)] z-10"
+                  style={{ left: `${todayPosition}%` }}
                 >
-                  {isComplete && (
-                    <svg className="w-full h-full text-white p-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>
-                  )}
+                  <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-[var(--accent)] rounded-full" />
                 </div>
 
-                {/* Due date label */}
-                {milestone.due_date && (
-                  <span
-                    className="absolute -bottom-5 text-[10px] text-[var(--muted)] whitespace-nowrap"
-                    style={{ left: `${position}%`, transform: 'translateX(-50%)' }}
+                {hasSpan ? (
+                  // Span bar
+                  <div
+                    className={cn(
+                      'absolute top-1/2 -translate-y-1/2 h-4 rounded-full transition-all duration-500',
+                      getStatusColor(milestone.status),
+                      isInProgress && 'ring-2 ring-[var(--accent-light)]'
+                    )}
+                    style={{
+                      left: `${startPos}%`,
+                      width: `${Math.max(2, endPos - startPos)}%`,
+                    }}
                   >
-                    {new Date(milestone.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                  </span>
+                    {/* Checkmark for complete */}
+                    {isComplete && (
+                      <svg className="absolute right-1 top-1/2 -translate-y-1/2 w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    )}
+                  </div>
+                ) : (
+                  // Single marker (fallback if only one date)
+                  <div
+                    className={cn(
+                      'absolute top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 bg-[var(--surface)] transition-all duration-300',
+                      `border-[${isComplete ? '#3d6b4f' : milestone.status === 'in_progress' ? 'var(--accent)' : 'var(--muted)'}]`,
+                      isComplete && 'bg-[#3d6b4f] border-[#3d6b4f]'
+                    )}
+                    style={{ left: `${markerPosition}%`, transform: 'translateX(-50%) translateY(-50%)' }}
+                  >
+                    {isComplete && (
+                      <svg className="w-full h-full text-white p-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    )}
+                  </div>
                 )}
+
+                {/* Date labels below - only show end date if far enough from start to avoid overlap */}
+                <div className="absolute -bottom-4 left-0 right-0 flex justify-between text-[10px] text-[var(--muted)]">
+                  {milestone.start_date && (
+                    <span style={{ position: 'absolute', left: `${startPos}%`, transform: 'translateX(-50%)' }}>
+                      {new Date(milestone.start_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                  )}
+                  {milestone.due_date && startPos !== null && endPos !== null && (endPos - startPos) > 15 && (
+                    <span style={{ position: 'absolute', left: `${endPos}%`, transform: 'translateX(-50%)' }}>
+                      {new Date(milestone.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           )
         })}
+      </div>
+
+      {/* Legend */}
+      <div className="flex items-center gap-4 mt-8 pt-4 border-t border-[var(--border)]">
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded-full bg-[var(--accent)]" />
+          <span className="text-xs text-[var(--muted)]">In Progress</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded-full bg-[#3d6b4f]" />
+          <span className="text-xs text-[var(--muted)]">Complete</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-3 h-3 rounded-full bg-[var(--accent-light)] border border-[var(--accent)]/30" />
+          <span className="text-xs text-[var(--muted)]">Upcoming</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="w-0.5 h-3 bg-[var(--accent)]" />
+          <span className="text-xs text-[var(--muted)]">Today</span>
+        </div>
       </div>
     </div>
   )
