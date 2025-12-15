@@ -7,12 +7,11 @@ export const OURCHOTHER_CLIENT_ID = '00000000-0000-0000-0000-000000000001'
 // ENUMS
 // ============================================
 export type ProjectType = 'internal' | 'external'
-export type ProjectStatus = 'pending' | 'active' | 'on_hold' | 'completed' | 'cancelled'
+export type ProjectStatus = 'pending' | 'active' | 'on_hold' | 'completed' | 'cancelled' | 'archived'
 export type MilestoneStatus = 'upcoming' | 'in_progress' | 'complete' | 'blocked'
 export type TaskStatus = 'todo' | 'in_progress' | 'complete' | 'blocked'
 export type ClientTaskPriority = 'high' | 'medium' | 'low'
 export type ClientTaskStatus = 'pending' | 'completed' | 'blocked'
-export type SubmissionStatus = 'pending' | 'reviewed' | 'converted'
 export type TransactionType = 'income' | 'expense'
 export type RevenueFrequency = 'monthly' | 'annual'
 
@@ -31,6 +30,7 @@ export type ClientTaskType =
   | 'social_media'
   | 'team_contacts'
   | 'document_review'
+  | 'text_field'
 
 export type NotificationType =
   | 'task_completed'
@@ -67,6 +67,7 @@ export interface Project {
   dashboard_password: string | null
   project_value: number | null
   is_recurring: boolean
+  archived_at: string | null
   created_at: string
   updated_at: string
   // Relationships (populated when needed)
@@ -74,7 +75,6 @@ export interface Project {
   milestones?: Milestone[]
   tasks?: Task[]
   client_tasks?: ClientTask[]
-  onboarding_submissions?: OnboardingSubmission[]
 }
 
 export interface Milestone {
@@ -82,6 +82,7 @@ export interface Milestone {
   project_id: string
   name: string
   description: string | null
+  start_date: string | null
   due_date: string | null
   status: MilestoneStatus
   sort_order: number
@@ -166,6 +167,7 @@ export type TaskResponseData =
   | SocialMediaTaskResponse
   | TeamContactsTaskResponse
   | DocumentReviewTaskResponse
+  | TextFieldTaskResponse
 
 export interface BlankTaskResponse {
   acknowledged: boolean
@@ -255,6 +257,10 @@ export interface TeamContactsTaskResponse {
 export interface DocumentReviewTaskResponse {
   acknowledged: boolean
   acknowledged_at: string
+}
+
+export interface TextFieldTaskResponse {
+  text: string
 }
 
 // ============================================
@@ -353,55 +359,8 @@ export const TASK_TYPE_METADATA: TaskTypeMetadata[] = [
   { type: 'social_media', label: 'Social Media', description: 'Social media handles', icon: 'Share2', syncsTo: null },
   { type: 'team_contacts', label: 'Team Contacts', description: 'Team member information', icon: 'Users', syncsTo: null },
   { type: 'document_review', label: 'Document Review', description: 'Document acknowledgment', icon: 'FileSearch', syncsTo: null },
+  { type: 'text_field', label: 'Text Field', description: 'Free-form text response', icon: 'FileText', syncsTo: null },
 ]
-
-export interface OnboardingTemplateField {
-  name: string
-  label: string
-  type: 'text' | 'email' | 'tel' | 'textarea' | 'select' | 'date' | 'url_list' | 'file'
-  required: boolean
-  placeholder?: string
-  options?: string[]
-  accept?: string
-  multiple?: boolean
-}
-
-export interface OnboardingTemplate {
-  id: string
-  slug: string
-  name: string
-  description: string | null
-  fields: OnboardingTemplateField[] // JSON array
-  is_active: boolean
-  created_at: string
-  updated_at: string
-}
-
-export interface OnboardingSubmission {
-  id: string
-  template_id: string
-  project_id: string | null
-  data: Record<string, any> // JSON object
-  files: string[] // Storage paths
-  status: SubmissionStatus
-  submitted_at: string
-  // Relationships
-  template?: OnboardingTemplate
-  project?: Project
-}
-
-export interface OnboardingLink {
-  id: string
-  link_id: string // The unique ID in the URL (e.g., "0vqy4w")
-  template_id: string
-  project_id: string | null
-  submission_id: string | null // Set when form is submitted
-  created_at: string
-  // Relationships
-  template?: OnboardingTemplate
-  project?: Project
-  submission?: OnboardingSubmission
-}
 
 export interface Transaction {
   id: string
@@ -506,6 +465,7 @@ export interface ClientFormData {
 export interface MilestoneFormData {
   name: string
   description: string
+  start_date: string
   due_date: string
   status: MilestoneStatus
 }

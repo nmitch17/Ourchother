@@ -14,57 +14,62 @@ import { ContractTask } from './types/contract-task'
 import { SocialMediaTask } from './types/social-media-task'
 import { TeamContactsTask } from './types/team-contacts-task'
 import { DocumentReviewTask } from './types/document-review-task'
+import { TextFieldTask } from './types/text-field-task'
 
 interface TaskBlockRendererProps {
   task: ClientTask
   onSubmit: (data: TaskResponseData) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
-export function TaskBlockRenderer({ task, onSubmit, isSubmitting }: TaskBlockRendererProps) {
+export function TaskBlockRenderer({ task, onSubmit, isSubmitting, inlineLayout }: TaskBlockRendererProps) {
   const taskType = task.task_type || 'blank'
 
   switch (taskType) {
     case 'blank':
-      return <BlankTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <BlankTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'url':
-      return <UrlTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <UrlTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'budget':
-      return <BudgetTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <BudgetTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'client_info':
-      return <ClientInfoTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <ClientInfoTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'project_info':
-      return <ProjectInfoTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <ProjectInfoTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'inspiration':
-      return <InspirationTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <InspirationTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'brand_assets':
-      return <BrandAssetsTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <BrandAssetsTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'links':
-      return <LinksTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <LinksTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'credentials':
-      return <CredentialsTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <CredentialsTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'contract':
-      return <ContractTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <ContractTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'social_media':
-      return <SocialMediaTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <SocialMediaTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'team_contacts':
-      return <TeamContactsTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <TeamContactsTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     case 'document_review':
-      return <DocumentReviewTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <DocumentReviewTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
+
+    case 'text_field':
+      return <TextFieldTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
 
     default:
-      return <BlankTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} />
+      return <BlankTask task={task} onSubmit={onSubmit} isSubmitting={isSubmitting} inlineLayout={inlineLayout} />
   }
 }

@@ -5,8 +5,11 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Button, Card, CardHeader, CardContent, Badge, Input, Textarea, Select, Icon } from '@/components/ui'
 import { formatDate, formatCurrency, formatRelativeTime, cn } from '@/lib/utils'
-import { TaskTypeModal } from '@/components/task-blocks'
-import type { Project, Milestone, Task, ClientTask, MilestoneStatus, TaskStatus, ClientTaskStatus, ClientTaskPriority, OnboardingSubmission } from '@/types'
+import { TaskTypeModal, TaskResponseViewer } from '@/components/task-blocks'
+import { ArchiveModal } from '@/components/admin/archive-modal'
+import { DeleteConfirmModal } from '@/components/admin/delete-confirm-modal'
+import { GanttChart } from '@/components/client/gantt-chart'
+import type { Project, Milestone, Task, ClientTask, MilestoneStatus, TaskStatus, ClientTaskStatus, ClientTaskPriority } from '@/types'
 import { OURCHOTHER_CLIENT_ID, TASK_TYPE_METADATA } from '@/types'
 
 const statusVariant = {
@@ -15,6 +18,7 @@ const statusVariant = {
   on_hold: 'warning',
   completed: 'default',
   cancelled: 'error',
+  archived: 'default',
 } as const
 
 const milestoneStatusVariant = {
@@ -47,13 +51,14 @@ export default function ProjectDetailPage({ params }: Props) {
   const [project, setProject] = useState<Project | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [activeTab, setActiveTab] = useState<'overview' | 'milestones' | 'tasks' | 'client-tasks' | 'onboarding'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'milestones' | 'tasks' | 'client-tasks'>('overview')
 
   // Modal states
   const [showMilestoneModal, setShowMilestoneModal] = useState(false)
   const [showTaskModal, setShowTaskModal] = useState(false)
   const [showClientTaskModal, setShowClientTaskModal] = useState(false)
-  const [showImportModal, setShowImportModal] = useState(false)
+  const [showArchiveModal, setShowArchiveModal] = useState(false)
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null)
   const [editingTask, setEditingTask] = useState<Task | null>(null)
   const [editingClientTask, setEditingClientTask] = useState<ClientTask | null>(null)
@@ -81,12 +86,38 @@ export default function ProjectDetailPage({ params }: Props) {
   }
 
   const handleDeleteProject = async () => {
-    if (!confirm('Are you sure you want to delete this project? This cannot be undone.')) {
-      return
+    const res = await fetch(`/api/projects/${id}`, { method: 'DELETE' })
+    const { error } = await res.json()
+
+    if (error) {
+      throw new Error(error.message)
     }
 
+    router.push('/projects')
+  }
+
+  const handleArchiveProject = async () => {
+    const res = await fetch(`/api/projects/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'archived', archived_at: new Date().toISOString() }),
+    })
+    const { error } = await res.json()
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    fetchProject()
+  }
+
+  const handleUnarchiveProject = async () => {
     try {
-      const res = await fetch(`/api/projects/${id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/projects/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'pending', archived_at: null }),
+      })
       const { error } = await res.json()
 
       if (error) {
@@ -94,9 +125,9 @@ export default function ProjectDetailPage({ params }: Props) {
         return
       }
 
-      router.push('/projects')
+      fetchProject()
     } catch (err) {
-      alert('Failed to delete project')
+      alert('Failed to unarchive project')
     }
   }
 
@@ -121,7 +152,8 @@ export default function ProjectDetailPage({ params }: Props) {
     )
   }
 
-  const hasOnboardingData = project.onboarding_submissions && project.onboarding_submissions.length > 0
+  // Count pending client tasks for badge
+  const pendingClientTasks = project.client_tasks?.filter(t => t.status === 'pending').length || 0
 
   return (
     <div>
@@ -151,10 +183,16 @@ export default function ProjectDetailPage({ params }: Props) {
           )}
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={() => setShowImportModal(true)}>
-            Import from Onboarding
-          </Button>
-          <Button variant="secondary" onClick={handleDeleteProject}>
+          {project.status === 'archived' ? (
+            <Button variant="secondary" onClick={handleUnarchiveProject}>
+              Unarchive
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => setShowArchiveModal(true)}>
+              Archive
+            </Button>
+          )}
+          <Button variant="danger" onClick={() => setShowDeleteModal(true)}>
             Delete
           </Button>
           <Link href={`/project/${project.slug}`} target="_blank">
@@ -163,15 +201,46 @@ export default function ProjectDetailPage({ params }: Props) {
         </div>
       </div>
 
+      {/* Archived Banner */}
+      {project.status === 'archived' && (
+        <div className="bg-gray-100 border border-gray-200 rounded-lg p-4 mb-6 flex items-center justify-between">
+          <div>
+            <p className="font-medium text-gray-700">This project is archived</p>
+            <p className="text-sm text-gray-500">
+              Archived on {project.archived_at ? formatDate(project.archived_at) : 'unknown date'}
+            </p>
+          </div>
+          <Button variant="secondary" onClick={handleUnarchiveProject}>
+            Restore Project
+          </Button>
+        </div>
+      )}
+
+      {/* Gantt Chart */}
+      {project.milestones && project.milestones.length > 0 && project.start_date && project.target_end_date && (
+        <Card className="mb-6">
+          <CardHeader>
+            <h2 className="font-semibold">Project Timeline</h2>
+          </CardHeader>
+          <CardContent>
+            <GanttChart
+              milestones={project.milestones}
+              startDate={project.start_date}
+              endDate={project.target_end_date}
+            />
+          </CardContent>
+        </Card>
+      )}
+
       {/* Tabs */}
       <div className="border-b border-gray-200 mb-6">
         <nav className="flex gap-6">
-          {(['overview', 'milestones', 'tasks', 'client-tasks', 'onboarding'] as const).map((tab) => (
+          {(['overview', 'milestones', 'tasks', 'client-tasks'] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
               className={cn(
-                'pb-3 text-sm font-medium border-b-2 transition-colors',
+                'pb-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2',
                 activeTab === tab
                   ? 'border-accent text-accent'
                   : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -179,16 +248,20 @@ export default function ProjectDetailPage({ params }: Props) {
             >
               {tab === 'client-tasks' ? 'Client Tasks' : tab.charAt(0).toUpperCase() + tab.slice(1)}
               {tab === 'milestones' && project.milestones && (
-                <span className="ml-1 text-gray-400">({project.milestones.length})</span>
+                <span className="text-gray-400">({project.milestones.length})</span>
               )}
               {tab === 'tasks' && project.tasks && (
-                <span className="ml-1 text-gray-400">({project.tasks.length})</span>
+                <span className="text-gray-400">({project.tasks.length})</span>
               )}
               {tab === 'client-tasks' && project.client_tasks && (
-                <span className="ml-1 text-gray-400">({project.client_tasks.length})</span>
-              )}
-              {tab === 'onboarding' && hasOnboardingData && (
-                <span className="ml-1 text-green-600">●</span>
+                <>
+                  <span className="text-gray-400">({project.client_tasks.length})</span>
+                  {pendingClientTasks > 0 && (
+                    <span className="inline-flex items-center justify-center w-5 h-5 text-xs font-medium text-white bg-[var(--accent)] rounded-full">
+                      {pendingClientTasks}
+                    </span>
+                  )}
+                </>
               )}
             </button>
           ))}
@@ -229,371 +302,24 @@ export default function ProjectDetailPage({ params }: Props) {
           setEditingClientTask={setEditingClientTask}
         />
       )}
-      {activeTab === 'onboarding' && (
-        <OnboardingTab
-          project={project}
-          onImport={() => setShowImportModal(true)}
+
+      {/* Archive Modal */}
+      {showArchiveModal && (
+        <ArchiveModal
+          projectName={project.name}
+          onConfirm={handleArchiveProject}
+          onClose={() => setShowArchiveModal(false)}
         />
       )}
 
-      {/* Import Modal */}
-      {showImportModal && (
-        <ImportOnboardingModal
-          projectId={project.id}
-          existingSubmissionIds={(project.onboarding_submissions || []).map(s => s.id)}
-          onClose={() => setShowImportModal(false)}
-          onImported={fetchProject}
+      {/* Delete Confirmation Modal */}
+      {showDeleteModal && (
+        <DeleteConfirmModal
+          projectName={project.name}
+          onConfirm={handleDeleteProject}
+          onClose={() => setShowDeleteModal(false)}
         />
       )}
-    </div>
-  )
-}
-
-// Import Onboarding Modal
-function ImportOnboardingModal({
-  projectId,
-  existingSubmissionIds,
-  onClose,
-  onImported,
-}: {
-  projectId: string
-  existingSubmissionIds: string[]
-  onClose: () => void
-  onImported: () => void
-}) {
-  const [submissions, setSubmissions] = useState<OnboardingSubmission[]>([])
-  const [loading, setLoading] = useState(true)
-  const [importing, setImporting] = useState(false)
-  const [selectedId, setSelectedId] = useState('')
-
-  useEffect(() => {
-    fetchAvailableSubmissions()
-  }, [])
-
-  const fetchAvailableSubmissions = async () => {
-    try {
-      // Fetch submissions that haven't been imported yet (no project_id)
-      const res = await fetch('/api/onboarding/submissions')
-      const { data } = await res.json()
-      // Filter out already imported ones
-      const available = (data || []).filter(
-        (s: OnboardingSubmission) => !s.project_id || !existingSubmissionIds.includes(s.id)
-      )
-      setSubmissions(available)
-    } catch (err) {
-      console.error('Failed to fetch submissions:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleImport = async () => {
-    if (!selectedId) return
-    setImporting(true)
-
-    try {
-      const res = await fetch(`/api/projects/${projectId}/import-onboarding`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ submission_id: selectedId }),
-      })
-
-      const result = await res.json()
-
-      if (!res.ok || result.error) {
-        alert(result.error?.message || 'Failed to import onboarding data')
-        return
-      }
-
-      onImported()
-      onClose()
-    } catch (err) {
-      alert('Failed to import onboarding data')
-    } finally {
-      setImporting(false)
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <Card className="w-full max-w-lg mx-4">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <h2 className="font-semibold">Import from Onboarding</h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-            &times;
-          </button>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-gray-600 mb-4">
-            Select an onboarding submission to import into this project. The submission data will be linked and viewable in the Onboarding tab.
-          </p>
-
-          {loading ? (
-            <div className="flex justify-center py-8">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-accent"></div>
-            </div>
-          ) : submissions.length === 0 ? (
-            <div className="text-center py-8 text-gray-500">
-              <p>No available submissions to import</p>
-              <p className="text-sm mt-1">All submissions have already been imported or there are none.</p>
-            </div>
-          ) : (
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {submissions.map((submission) => (
-                <label
-                  key={submission.id}
-                  className={cn(
-                    'flex items-start gap-3 p-3 rounded border cursor-pointer transition-colors',
-                    selectedId === submission.id
-                      ? 'border-accent bg-accent/5'
-                      : 'border-gray-200 hover:border-gray-300'
-                  )}
-                >
-                  <input
-                    type="radio"
-                    name="submission"
-                    value={submission.id}
-                    checked={selectedId === submission.id}
-                    onChange={(e) => setSelectedId(e.target.value)}
-                    className="mt-1"
-                  />
-                  <div className="flex-1">
-                    <p className="font-medium">
-                      {submission.data?.name || submission.data?.business_name || 'Unnamed'}
-                    </p>
-                    {submission.data?.email && (
-                      <p className="text-sm text-gray-500">{submission.data.email}</p>
-                    )}
-                    <p className="text-xs text-gray-400 mt-1">
-                      {submission.template?.name} • {formatRelativeTime(submission.submitted_at)}
-                    </p>
-                  </div>
-                  <Badge variant={submission.status === 'pending' ? 'warning' : 'default'}>
-                    {submission.status}
-                  </Badge>
-                </label>
-              ))}
-            </div>
-          )}
-
-          <div className="flex justify-end gap-2 mt-6 pt-4 border-t">
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              onClick={handleImport}
-              disabled={!selectedId || importing}
-            >
-              {importing ? 'Importing...' : 'Import'}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-// Onboarding Tab
-function OnboardingTab({
-  project,
-  onImport,
-}: {
-  project: Project
-  onImport: () => void
-}) {
-  const [links, setLinks] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
-
-  useEffect(() => {
-    fetchLinks()
-  }, [project.id])
-
-  const fetchLinks = async () => {
-    try {
-      const res = await fetch(`/api/onboarding/links?project_id=${project.id}`)
-      const { data } = await res.json()
-      setLinks(data || [])
-    } catch (err) {
-      console.error('Failed to fetch onboarding links:', err)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const copyLink = async (link: any) => {
-    const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
-    let url = `${baseUrl}/onboard/${link.template?.slug}/${link.link_id}`
-    if (link.project_id) {
-      url += `?project=${link.project_id}`
-    }
-
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopiedId(link.id)
-      setTimeout(() => setCopiedId(null), 2000)
-    } catch (err) {
-      console.error('Failed to copy:', err)
-    }
-  }
-
-  if (loading) {
-    return (
-      <div className="flex justify-center py-12">
-        <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-accent"></div>
-      </div>
-    )
-  }
-
-  const awaitingLinks = links.filter(l => !l.submission_id)
-  const submittedLinks = links.filter(l => l.submission_id)
-
-  if (links.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-12 text-center">
-          <p className="text-4xl mb-4">📋</p>
-          <p className="text-gray-500 mb-2">No onboarding forms linked to this project</p>
-          <p className="text-sm text-gray-400 mb-4">
-            Generate a pre-linked onboarding form or import an existing submission
-          </p>
-          <div className="flex gap-2 justify-center">
-            <Link href="/onboarding/templates">
-              <Button>Generate Form Link</Button>
-            </Link>
-            <Button variant="secondary" onClick={onImport}>
-              Import Submission
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  return (
-    <div className="space-y-6">
-      {/* Awaiting Response Section */}
-      {awaitingLinks.length > 0 && (
-        <div>
-          <h3 className="text-sm font-medium text-gray-500 mb-3 uppercase tracking-wide">Awaiting Response</h3>
-          <div className="space-y-3">
-            {awaitingLinks.map((link) => (
-              <Card key={link.id} className="border-dashed">
-                <CardContent className="py-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{link.template?.name || 'Onboarding Form'}</span>
-                        <Badge variant="default">awaiting</Badge>
-                      </div>
-                      <p className="text-sm text-gray-500 mt-1">
-                        Created {formatRelativeTime(link.created_at)}
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <a
-                        href={`/onboard/${link.template?.slug}/${link.link_id}?project=${link.project_id}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Button variant="secondary" size="sm">Open Form</Button>
-                      </a>
-                      <Button variant="ghost" size="sm" onClick={() => copyLink(link)}>
-                        {copiedId === link.id ? 'Copied!' : 'Copy Link'}
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Submitted Forms Section */}
-      {submittedLinks.length > 0 && (
-        <div>
-          <h3 className="text-sm font-medium text-gray-500 mb-3 uppercase tracking-wide">Submissions</h3>
-          <div className="space-y-4">
-            {submittedLinks.map((link) => {
-              const submission = link.submission
-              return (
-                <Card key={link.id}>
-                  <CardHeader className="flex flex-row items-center justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h2 className="font-semibold">
-                          {submission?.data?.client_name || link.template?.name || 'Onboarding Submission'}
-                        </h2>
-                        <Badge variant={
-                          submission?.status === 'converted' ? 'success' :
-                          submission?.status === 'reviewed' ? 'info' : 'warning'
-                        }>
-                          {submission?.status}
-                        </Badge>
-                      </div>
-                      <p className="text-sm text-gray-500">
-                        Submitted {formatRelativeTime(submission?.submitted_at)}
-                      </p>
-                    </div>
-                    <Link href={`/onboarding/submissions/${submission?.id}`}>
-                      <Button variant="ghost" size="sm">
-                        View Full Submission →
-                      </Button>
-                    </Link>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid gap-4 md:grid-cols-2">
-                      {Object.entries(submission?.data || {}).slice(0, 6).map(([key, value]) => (
-                        <div key={key} className="space-y-1">
-                          <p className="text-sm font-medium text-gray-500 capitalize">
-                            {key.replace(/_/g, ' ')}
-                          </p>
-                          <p className="text-gray-900 truncate">
-                            {typeof value === 'object'
-                              ? JSON.stringify(value, null, 2)
-                              : String(value) || '—'}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-
-                    {submission?.files && submission.files.length > 0 && (
-                      <div className="mt-4 pt-4 border-t">
-                        <p className="text-sm font-medium text-gray-500 mb-2">Attached Files</p>
-                        <ul className="space-y-1">
-                          {submission.files.map((file: string, i: number) => (
-                            <li key={i} className="flex items-center gap-2 text-sm">
-                              <span className="text-gray-400">📎</span>
-                              <a
-                                href={`/api/files/${encodeURIComponent(file)}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-accent hover:underline truncate"
-                              >
-                                {file.split('/').pop()}
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      <div className="flex gap-2 justify-center pt-4">
-        <Link href="/onboarding/templates">
-          <Button variant="secondary">Generate New Form Link</Button>
-        </Link>
-        <Button variant="secondary" onClick={onImport}>
-          Import Existing Submission
-        </Button>
-      </div>
     </div>
   )
 }
@@ -904,23 +630,23 @@ function MilestonesTab({
   return (
     <div>
       <div className="flex justify-between items-center mb-4">
-        <h2 className="text-lg font-semibold">Milestones</h2>
+        <h2 className="text-lg font-semibold">Work Streams</h2>
         <Button size="sm" onClick={() => { setEditingMilestone(null); setShowModal(true) }}>
-          + Add Milestone
+          + Add Work Stream
         </Button>
       </div>
 
       {milestones.length === 0 ? (
         <Card>
           <CardContent className="py-8 text-center">
-            <p className="text-gray-500">No milestones yet</p>
+            <p className="text-gray-500">No work streams yet</p>
             <Button
               variant="secondary"
               size="sm"
               className="mt-3"
               onClick={() => { setEditingMilestone(null); setShowModal(true) }}
             >
-              Add your first milestone
+              Add your first work stream
             </Button>
           </CardContent>
         </Card>
@@ -940,9 +666,13 @@ function MilestonesTab({
                     {milestone.description && (
                       <p className="text-sm text-gray-600 mt-1">{milestone.description}</p>
                     )}
-                    {milestone.due_date && (
+                    {(milestone.start_date || milestone.due_date) && (
                       <p className="text-xs text-gray-500 mt-1">
-                        Due: {formatDate(milestone.due_date)}
+                        {milestone.start_date && milestone.due_date
+                          ? `${formatDate(milestone.start_date)} – ${formatDate(milestone.due_date)}`
+                          : milestone.due_date
+                          ? `Due: ${formatDate(milestone.due_date)}`
+                          : `Starts: ${formatDate(milestone.start_date!)}`}
                       </p>
                     )}
                   </div>
@@ -972,7 +702,7 @@ function MilestonesTab({
   )
 }
 
-// Milestone Modal
+// Work Stream Modal
 function MilestoneModal({
   projectId,
   milestone,
@@ -988,6 +718,7 @@ function MilestoneModal({
     name: milestone?.name || '',
     description: milestone?.description || '',
     status: milestone?.status || 'upcoming',
+    start_date: milestone?.start_date || '',
     due_date: milestone?.due_date || '',
   })
   const [saving, setSaving] = useState(false)
@@ -1007,6 +738,9 @@ function MilestoneModal({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
+          // Convert empty strings to null for date fields
+          start_date: formData.start_date || null,
+          due_date: formData.due_date || null,
           project_id: projectId,
         }),
       })
@@ -1021,14 +755,14 @@ function MilestoneModal({
       onSaved()
       onClose()
     } catch (err) {
-      alert('Failed to save milestone')
+      alert('Failed to save work stream')
     } finally {
       setSaving(false)
     }
   }
 
   const handleDelete = async () => {
-    if (!milestone || !confirm('Delete this milestone?')) return
+    if (!milestone || !confirm('Delete this work stream?')) return
 
     try {
       const res = await fetch(`/api/milestones/${milestone.id}`, { method: 'DELETE' })
@@ -1042,7 +776,7 @@ function MilestoneModal({
       onSaved()
       onClose()
     } catch (err) {
-      alert('Failed to delete milestone')
+      alert('Failed to delete work stream')
     }
   }
 
@@ -1050,7 +784,7 @@ function MilestoneModal({
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <Card className="w-full max-w-md mx-4">
         <CardHeader className="flex flex-row items-center justify-between">
-          <h2 className="font-semibold">{milestone ? 'Edit Milestone' : 'New Milestone'}</h2>
+          <h2 className="font-semibold">{milestone ? 'Edit Work Stream' : 'New Work Stream'}</h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             &times;
           </button>
@@ -1079,12 +813,20 @@ function MilestoneModal({
                 { value: 'blocked', label: 'Blocked' },
               ]}
             />
-            <Input
-              label="Due Date"
-              type="date"
-              value={formData.due_date}
-              onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
-            />
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="Start Date"
+                type="date"
+                value={formData.start_date}
+                onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
+              />
+              <Input
+                label="End Date"
+                type="date"
+                value={formData.due_date}
+                onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
+              />
+            </div>
             <div className="flex justify-between pt-2">
               {milestone && (
                 <Button type="button" variant="danger" onClick={handleDelete}>
@@ -1378,6 +1120,15 @@ function ClientTasksTab({
   setEditingClientTask: (task: ClientTask | null) => void
 }) {
   const clientTasks = project.client_tasks || []
+  const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set())
+
+  const toggleExpand = (taskId: string) => {
+    setExpandedTasks(prev => {
+      const next = new Set(prev)
+      next.has(taskId) ? next.delete(taskId) : next.add(taskId)
+      return next
+    })
+  }
 
   return (
     <div>
@@ -1411,7 +1162,7 @@ function ClientTasksTab({
             <Card key={task.id}>
               <CardContent className="py-4">
                 <div className="flex items-start justify-between">
-                  <div>
+                  <div className="flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       {task.status === 'completed' && (
                         <Icon name="check" className="w-4 h-4 text-green-600" />
@@ -1458,6 +1209,23 @@ function ClientTasksTab({
                         ))}
                       </div>
                     )}
+                    {/* Response Display */}
+                    {task.status === 'completed' && task.response_data && (
+                      <div className="mt-3 pt-3 border-t border-[var(--border)]">
+                        <button
+                          onClick={() => toggleExpand(task.id)}
+                          className="flex items-center gap-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+                        >
+                          <Icon name={expandedTasks.has(task.id) ? 'chevron-down' : 'chevron-right'} className="w-4 h-4" />
+                          View Response
+                        </button>
+                        {expandedTasks.has(task.id) && (
+                          <div className="mt-3 p-3 bg-[var(--background)] rounded-lg">
+                            <TaskResponseViewer task={task} />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <Button
                     variant="ghost"
@@ -1479,6 +1247,7 @@ function ClientTasksTab({
           task={editingClientTask}
           onClose={() => { setShowModal(false); setEditingClientTask(null) }}
           onSaved={onUpdate}
+          existingTaskTypes={clientTasks.map(t => t.task_type)}
         />
       )}
     </div>

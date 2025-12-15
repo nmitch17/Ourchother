@@ -1,0 +1,8 @@
+{
+  "session_id": "234bb629-f9ee-41f1-9ea5-6610f082f6b1",
+  "prompts": [
+    "/implement ~/.claude/plans/dazzling-bubbling-acorn.md",
+    "'/Users/nickmitchell/Library/Application Support/CleanShot/media/media_PIvgMYBZfD/CleanShot 2025-12-14 at 15.20.47@2x.png'\\\n\\\nI have made some changes. See the image. Use the client's first name (which should always be there before sending this to the client) and move the \"items requiring your attention\" to inline with the client's name \"[client]'s tasks\"\\\nDon't make the task cards collapsible, just put the inputs in the card as shown. On small screens, put the text and inputs stacked in a column.\\\\\nWhen each task is complete, make it shrink and move down into the collapsed completed list at the bottom of the screen.",
+    "No we're not changing the header to \"[client]'s tasks\" That goes above the client tasks section just like before. The main heading is still the project name."
+  ]
+}

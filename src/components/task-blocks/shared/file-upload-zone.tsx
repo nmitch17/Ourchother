@@ -12,6 +12,7 @@ interface FileUploadZoneProps {
   maxFiles?: number
   maxSizeMB?: number
   className?: string
+  accentBorder?: boolean
 }
 
 export function FileUploadZone({
@@ -22,6 +23,7 @@ export function FileUploadZone({
   maxFiles = 10,
   maxSizeMB = 10,
   className,
+  accentBorder = false,
 }: FileUploadZoneProps) {
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -101,7 +103,9 @@ export function FileUploadZone({
           'flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-lg cursor-pointer transition-colors',
           isDragging
             ? 'border-[var(--accent)] bg-[var(--accent-light)]'
-            : 'border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--accent-light)]/30'
+            : accentBorder
+              ? 'border-[var(--accent)] bg-[var(--accent-light)]/30 hover:bg-[var(--accent-light)]/50'
+              : 'border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--accent-light)]/30'
         )}
       >
         <Icon

@@ -3,16 +3,13 @@
 import { Cormorant_Garamond } from 'next/font/google'
 import { Card, CardContent, Icon } from '@/components/ui'
 import { ImageThumbnailGrid } from '@/components/task-blocks/shared/image-thumbnail-grid'
-import { formatDate } from '@/lib/utils'
+import { getConsolidatedTaskData } from '@/lib/utils/task-consolidation'
 import type {
   ClientTask,
-  TaskResponseData,
   ClientInfoTaskResponse,
   BudgetTaskResponse,
-  BrandAssetsTaskResponse,
   SocialMediaTaskResponse,
   LinksTaskResponse,
-  InspirationTaskResponse,
 } from '@/types'
 
 const serif = Cormorant_Garamond({
@@ -25,58 +22,127 @@ interface ProjectOverviewProps {
 }
 
 export function ProjectOverview({ completedTasks }: ProjectOverviewProps) {
-  // Filter tasks that have response data and are synced task types
-  const tasksWithData = completedTasks.filter(
-    (t) => t.response_data && ['client_info', 'budget', 'brand_assets', 'social_media', 'links', 'inspiration'].includes(t.task_type)
-  )
+  // Get consolidated (de-duplicated) data
+  const consolidated = getConsolidatedTaskData(completedTasks)
 
-  if (tasksWithData.length === 0) {
+  // Check if we have any data to show
+  const hasInfoData = consolidated.clientInfo || consolidated.budget || consolidated.links || consolidated.socialMedia
+
+  if (!hasInfoData) {
     return null
   }
 
   return (
     <div className="space-y-4 animate-fade-in-up">
       <h2 className={`${serif.className} text-xl font-medium`}>
-        Project Overview
+        Project Details
       </h2>
       <p className="text-sm text-[var(--muted)]">
         Information you've provided for this project
       </p>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        {tasksWithData.map((task) => (
-          <OverviewCard key={task.id} task={task} />
-        ))}
+        {/* Client Info Card - single most recent */}
+        {consolidated.clientInfo && (
+          <ClientInfoCard data={consolidated.clientInfo} />
+        )}
+
+        {/* Budget Card - single most recent */}
+        {consolidated.budget && (
+          <BudgetCard data={consolidated.budget} />
+        )}
+
+        {/* Social Media Card - merged accounts */}
+        {consolidated.socialMedia && (
+          <SocialMediaCard data={consolidated.socialMedia} />
+        )}
+
+        {/* Links Card - merged links */}
+        {consolidated.links && (
+          <LinksCard data={consolidated.links} />
+        )}
       </div>
     </div>
   )
 }
 
-function OverviewCard({ task }: { task: ClientTask }) {
-  const data = task.response_data
+/**
+ * Brand & Inspiration section - visual assets separated from info cards
+ */
+interface BrandInspSectionProps {
+  completedTasks: ClientTask[]
+}
 
-  switch (task.task_type) {
-    case 'client_info':
-      return <ClientInfoCard data={data as ClientInfoTaskResponse} />
+export function BrandInspirationSection({ completedTasks }: BrandInspSectionProps) {
+  const consolidated = getConsolidatedTaskData(completedTasks)
 
-    case 'budget':
-      return <BudgetCard data={data as BudgetTaskResponse} />
+  const hasBrandAssets = consolidated.brandAssets && consolidated.brandAssets.files.length > 0
+  const hasInspiration = consolidated.inspiration && consolidated.inspiration.items.length > 0
 
-    case 'brand_assets':
-      return <BrandAssetsCard data={data as BrandAssetsTaskResponse} />
-
-    case 'social_media':
-      return <SocialMediaCard data={data as SocialMediaTaskResponse} />
-
-    case 'links':
-      return <LinksCard data={data as LinksTaskResponse} />
-
-    case 'inspiration':
-      return <InspirationCard data={data as InspirationTaskResponse} />
-
-    default:
-      return null
+  if (!hasBrandAssets && !hasInspiration) {
+    return null
   }
+
+  const inspirationLinks = consolidated.inspiration?.items.filter((i) => i.type === 'link') || []
+  const inspirationImages = consolidated.inspiration?.items.filter((i) => i.type === 'image') || []
+
+  return (
+    <div className="space-y-4 animate-fade-in-up">
+      <h2 className={`${serif.className} text-xl font-medium`}>
+        Brand & Inspiration
+      </h2>
+      <p className="text-sm text-[var(--muted)]">
+        Visual assets and references for your project
+      </p>
+
+      <div className="grid gap-4">
+        {/* Brand Assets Card */}
+        {hasBrandAssets && (
+          <Card variant="sketch" className="p-4 hover-lift">
+            <div className="flex items-center gap-2 mb-3">
+              <Icon name="image" className="w-4 h-4 text-[var(--accent)]" />
+              <span className="text-xs font-medium text-[var(--muted)] uppercase tracking-wide">
+                Brand Assets
+              </span>
+            </div>
+            <ImageThumbnailGrid images={consolidated.brandAssets!.files} />
+          </Card>
+        )}
+
+        {/* Inspiration Card */}
+        {hasInspiration && (
+          <Card variant="sketch" className="p-4 hover-lift">
+            <div className="flex items-center gap-2 mb-3">
+              <Icon name="bulb" className="w-4 h-4 text-[var(--accent)]" />
+              <span className="text-xs font-medium text-[var(--muted)] uppercase tracking-wide">
+                Inspiration
+              </span>
+            </div>
+
+            {inspirationLinks.length > 0 && (
+              <div className="space-y-2 text-sm mb-4">
+                {inspirationLinks.map((item, i) => (
+                  <a
+                    key={i}
+                    href={item.value}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block text-[var(--accent)] hover:text-[var(--accent-hover)] truncate"
+                  >
+                    {item.label || item.value}
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {inspirationImages.length > 0 && (
+              <ImageThumbnailGrid images={inspirationImages.map((i) => i.value)} />
+            )}
+          </Card>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function ClientInfoCard({ data }: { data: ClientInfoTaskResponse }) {
@@ -127,23 +193,7 @@ function BudgetCard({ data }: { data: BudgetTaskResponse }) {
   )
 }
 
-function BrandAssetsCard({ data }: { data: BrandAssetsTaskResponse }) {
-  if (!data.files || data.files.length === 0) return null
-
-  return (
-    <Card variant="sketch" className="p-4 hover-lift sm:col-span-2">
-      <div className="flex items-center gap-2 mb-3">
-        <Icon name="image" className="w-4 h-4 text-[var(--accent)]" />
-        <span className="text-xs font-medium text-[var(--muted)] uppercase tracking-wide">
-          Brand Assets
-        </span>
-      </div>
-      <ImageThumbnailGrid images={data.files} />
-    </Card>
-  )
-}
-
-function SocialMediaCard({ data }: { data: SocialMediaTaskResponse }) {
+function SocialMediaCard({ data }: { data: { accounts: { platform: string; handle: string }[] } }) {
   if (!data.accounts || data.accounts.length === 0) return null
 
   return (
@@ -166,7 +216,7 @@ function SocialMediaCard({ data }: { data: SocialMediaTaskResponse }) {
   )
 }
 
-function LinksCard({ data }: { data: LinksTaskResponse }) {
+function LinksCard({ data }: { data: { links: { url: string; label: string }[] } }) {
   if (!data.links || data.links.length === 0) return null
 
   return (
@@ -190,44 +240,6 @@ function LinksCard({ data }: { data: LinksTaskResponse }) {
           </a>
         ))}
       </div>
-    </Card>
-  )
-}
-
-function InspirationCard({ data }: { data: InspirationTaskResponse }) {
-  if (!data.items || data.items.length === 0) return null
-
-  const links = data.items.filter((i) => i.type === 'link')
-  const images = data.items.filter((i) => i.type === 'image')
-
-  return (
-    <Card variant="sketch" className="p-4 hover-lift sm:col-span-2">
-      <div className="flex items-center gap-2 mb-3">
-        <Icon name="bulb" className="w-4 h-4 text-[var(--accent)]" />
-        <span className="text-xs font-medium text-[var(--muted)] uppercase tracking-wide">
-          Inspiration
-        </span>
-      </div>
-
-      {links.length > 0 && (
-        <div className="space-y-2 text-sm mb-4">
-          {links.map((item, i) => (
-            <a
-              key={i}
-              href={item.value}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block text-[var(--accent)] hover:text-[var(--accent-hover)] truncate"
-            >
-              {item.label || item.value}
-            </a>
-          ))}
-        </div>
-      )}
-
-      {images.length > 0 && (
-        <ImageThumbnailGrid images={images.map((i) => i.value)} />
-      )}
     </Card>
   )
 }

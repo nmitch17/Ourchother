@@ -23,6 +23,7 @@ const taskTypeIconMap: Record<string, string> = {
   Share2: 'share',
   Users: 'user-list',
   FileSearch: 'file-document',
+  EditText: 'edit-markup',
 }
 
 const priorityConfig = {
@@ -36,11 +37,12 @@ interface TaskBlockCardProps {
   onSubmit: (taskId: string, data: TaskResponseData) => Promise<void>
   isCompleted?: boolean
   animationDelay?: number
+  onCompleteAnimation?: () => void
 }
 
-export function TaskBlockCard({ task, onSubmit, isCompleted, animationDelay = 0 }: TaskBlockCardProps) {
-  const [isExpanded, setIsExpanded] = useState(!isCompleted)
+export function TaskBlockCard({ task, onSubmit, isCompleted, animationDelay = 0, onCompleteAnimation }: TaskBlockCardProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isExiting, setIsExiting] = useState(false)
 
   const taskType = task.task_type || 'blank'
   const metadata = TASK_TYPE_METADATA.find((m) => m.type === taskType)
@@ -50,138 +52,111 @@ export function TaskBlockCard({ task, onSubmit, isCompleted, animationDelay = 0 
   const handleSubmit = async (data: TaskResponseData) => {
     setIsSubmitting(true)
     try {
+      // Trigger exit animation before calling onSubmit
+      setIsExiting(true)
+      // Small delay to let animation start
+      await new Promise(resolve => setTimeout(resolve, 100))
       await onSubmit(task.id, data)
+      onCompleteAnimation?.()
     } finally {
       setIsSubmitting(false)
     }
   }
 
+  // Completed task - show minimal collapsed version
+  if (isCompleted) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, delay: animationDelay / 1000 }}
+      >
+        <div className="flex items-center gap-3 py-2 px-3 rounded-lg bg-[var(--surface)] border border-[var(--border)] opacity-60">
+          <Icon name="check" className="w-4 h-4 text-[#3d6b4f]" />
+          <span className="text-sm text-[var(--muted)] line-through">{task.title}</span>
+          {task.completed_at && (
+            <span className="text-xs text-[var(--muted)] ml-auto">{formatDate(task.completed_at)}</span>
+          )}
+        </div>
+      </motion.div>
+    )
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, x: -100 }}
-      transition={{ duration: 0.3, delay: animationDelay / 1000 }}
+      animate={isExiting
+        ? { opacity: 0, scale: 0.95, y: -10 }
+        : { opacity: 1, y: 0 }
+      }
+      exit={{ opacity: 0, scale: 0.9, y: 50 }}
+      transition={{ duration: isExiting ? 0.3 : 0.3, delay: isExiting ? 0 : animationDelay / 1000 }}
+      layout
     >
       <Card
         variant="sketch"
-        className={cn(
-          'overflow-hidden transition-all duration-300',
-          isCompleted ? 'opacity-70' : 'hover:shadow-md'
-        )}
+        className="overflow-hidden hover:shadow-md transition-shadow duration-300"
       >
-      {/* Header - Always visible */}
-      <button
-        onClick={() => setIsExpanded(!isExpanded)}
-        className={cn(
-          'w-full p-4 sm:p-6 flex items-start gap-4 text-left transition-colors',
-          !isCompleted && 'hover:bg-[var(--accent-light)]/30'
-        )}
-      >
-        {/* Icon */}
-        <div
-          className={cn(
-            'w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0',
-            isCompleted ? 'bg-[var(--accent-light)]' : 'bg-[var(--accent-light)]'
-          )}
-        >
-          {isCompleted ? (
-            <Icon name="check" className="w-5 h-5 text-[var(--accent)]" />
-          ) : (
-            <Icon name={iconName} className="w-5 h-5 text-[var(--accent)]" />
-          )}
-        </div>
+        <div className="p-4 sm:p-6">
+          {/* Horizontal layout: Left = task info, Right = action area */}
+          <div className="flex flex-col lg:flex-row lg:items-start gap-4 lg:gap-8">
+            {/* Left side - Task info */}
+            <div className="flex items-start gap-4 lg:w-[45%] lg:flex-shrink-0">
+              {/* Icon */}
+              <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 bg-[var(--accent-light)]">
+                <Icon name={iconName} className="w-6 h-6 text-[var(--accent)]" />
+              </div>
 
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap mb-1">
-            {!isCompleted && (
-              <Badge variant={config.color} className="text-[10px]">
-                {config.label}
-              </Badge>
-            )}
-            {isCompleted && (
-              <Badge variant="success" className="text-[10px]">
-                Completed
-              </Badge>
-            )}
-            <span className="text-xs text-[var(--muted)]">
-              {metadata?.label || 'Task'}
-            </span>
-          </div>
+              {/* Title and meta */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap mb-1">
+                  <Badge variant={config.color} className="text-[10px]">
+                    {config.label}
+                  </Badge>
+                  <span className="text-xs text-[var(--muted)]">
+                    {metadata?.label || 'Task'}
+                  </span>
+                </div>
 
-          <h3
-            className={cn(
-              'font-medium text-base',
-              isCompleted && 'text-[var(--muted)]'
-            )}
-          >
-            {task.title}
-          </h3>
+                <h3 className="font-semibold text-lg">
+                  {task.title}
+                </h3>
 
-          {task.description && !isExpanded && (
-            <p className="text-sm text-[var(--muted)] mt-1 line-clamp-1">
-              {task.description}
-            </p>
-          )}
-
-          {task.due_date && !isCompleted && (
-            <p className="text-xs text-[var(--muted)] mt-2">
-              Due {formatDate(task.due_date)}
-            </p>
-          )}
-        </div>
-
-        {/* Expand/Collapse */}
-        <div className="flex-shrink-0 text-[var(--muted)]">
-          <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} className="w-5 h-5" />
-        </div>
-      </button>
-
-      {/* Expanded Content */}
-      <AnimatePresence>
-        {isExpanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2 }}
-          >
-            <CardContent className="pt-0 pb-6 px-4 sm:px-6 border-t border-[var(--border)]">
-              <div className="pt-4">
                 {task.description && (
-                  <p className="text-sm text-[var(--muted)] mb-4 whitespace-pre-wrap">
+                  <p className="text-sm text-[var(--muted)] mt-1">
                     {task.description}
                   </p>
                 )}
 
-                {task.status_note && !isCompleted && (
-                  <div className="mb-4 p-3 bg-[var(--accent-light)] rounded-lg border border-[var(--accent)]/20">
-                    <p className="text-sm text-[var(--accent-text)] flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 bg-[var(--accent)] rounded-full" />
-                      {task.status_note}
-                    </p>
-                  </div>
-                )}
-
-                {!isCompleted ? (
-                  <TaskBlockRenderer
-                    task={task}
-                    onSubmit={handleSubmit}
-                    isSubmitting={isSubmitting}
-                  />
-                ) : (
-                  <div className="text-sm text-[var(--muted)]">
-                    {task.completed_at && (
-                      <p>Completed on {formatDate(task.completed_at)}</p>
-                    )}
-                  </div>
+                {task.due_date && (
+                  <p className="text-xs text-[var(--muted)] mt-2">
+                    Due {formatDate(task.due_date)}
+                  </p>
                 )}
               </div>
-            </CardContent>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+
+            {/* Right side - Action area */}
+            <div className="flex-1 min-w-0">
+              {/* Status Note if present */}
+              {task.status_note && (
+                <div className="mb-3 p-3 bg-[var(--accent-light)] rounded-lg border border-[var(--accent)]/20">
+                  <p className="text-sm text-[var(--accent-text)] flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 bg-[var(--accent)] rounded-full" />
+                    {task.status_note}
+                  </p>
+                </div>
+              )}
+
+              <TaskBlockRenderer
+                task={task}
+                onSubmit={handleSubmit}
+                isSubmitting={isSubmitting}
+                inlineLayout={true}
+              />
+            </div>
+          </div>
+        </div>
       </Card>
     </motion.div>
   )

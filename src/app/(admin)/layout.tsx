@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
-import { Sidebar } from '@/components/admin/sidebar'
+import { AdminLayoutClient } from '@/components/admin/admin-layout-client'
 
 export default async function AdminLayout({
   children,
@@ -14,12 +14,5 @@ export default async function AdminLayout({
     redirect('/login')
   }
 
-  return (
-    <div className="flex min-h-screen admin-bg">
-      <Sidebar />
-      <main className="flex-1 p-8">
-        {children}
-      </main>
-    </div>
-  )
+  return <AdminLayoutClient>{children}</AdminLayoutClient>
 }

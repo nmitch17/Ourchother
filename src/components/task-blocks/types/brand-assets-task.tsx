@@ -9,9 +9,10 @@ interface BrandAssetsTaskProps {
   task: ClientTask
   onSubmit: (data: BrandAssetsTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
-export function BrandAssetsTask({ task, onSubmit, isSubmitting }: BrandAssetsTaskProps) {
+export function BrandAssetsTask({ task, onSubmit, isSubmitting, inlineLayout }: BrandAssetsTaskProps) {
   const config = (task.task_config || {}) as TaskConfig
   const [files, setFiles] = useState<File[]>([])
   const [errors, setErrors] = useState<string | null>(null)
@@ -29,6 +30,45 @@ export function BrandAssetsTask({ task, onSubmit, isSubmitting }: BrandAssetsTas
     const filePaths = files.map((f) => URL.createObjectURL(f))
 
     await onSubmit({ files: filePaths })
+  }
+
+  if (inlineLayout) {
+    return (
+      <div className="space-y-3">
+        <FileUploadZone
+          files={files}
+          onFilesChange={setFiles}
+          accept="image/*,.pdf,.ai,.eps,.svg,.psd"
+          multiple
+          maxFiles={10}
+          maxSizeMB={25}
+          accentBorder
+        />
+
+        {errors && (
+          <p className="text-sm text-[var(--error)]">{errors}</p>
+        )}
+
+        {files.length > 0 && (
+          <div className="flex justify-end">
+            <Button
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              size="sm"
+            >
+              {isSubmitting ? (
+                <span className="flex items-center gap-1.5">
+                  <Icon name="spinner" className="w-3.5 h-3.5 animate-spin" />
+                  Uploading...
+                </span>
+              ) : (
+                `Upload (${files.length})`
+              )}
+            </Button>
+          </div>
+        )}
+      </div>
+    )
   }
 
   return (

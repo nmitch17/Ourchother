@@ -12,11 +12,12 @@ interface TaskTypeModalProps {
   task: ClientTask | null
   onClose: () => void
   onSaved: () => void
+  existingTaskTypes?: ClientTaskType[]
 }
 
 type Step = 'type' | 'config' | 'details'
 
-export function TaskTypeModal({ projectId, task, onClose, onSaved }: TaskTypeModalProps) {
+export function TaskTypeModal({ projectId, task, onClose, onSaved, existingTaskTypes = [] }: TaskTypeModalProps) {
   const isEditing = !!task
 
   // Step state - skip type selection when editing
@@ -162,7 +163,7 @@ export function TaskTypeModal({ projectId, task, onClose, onSaved }: TaskTypeMod
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 overflow-y-auto p-4">
       <Card className="w-full max-w-2xl my-8 max-h-[90vh] overflow-y-auto">
-        <CardHeader className="flex flex-row items-center justify-between sticky top-0 bg-[var(--card)] z-10 border-b border-[var(--border)]">
+        <CardHeader className="flex flex-row items-center justify-between sticky top-0 bg-[var(--surface)] z-10 border-b border-[var(--border)]">
           <h2 className="font-semibold text-lg">
             {isEditing ? 'Edit Client Task' : 'New Client Task'}
           </h2>
@@ -186,7 +187,7 @@ export function TaskTypeModal({ projectId, task, onClose, onSaved }: TaskTypeMod
                   Select a task type to customize the form your client will complete
                 </p>
               </div>
-              <TaskTypeSelector value={taskType} onChange={handleTypeSelect} />
+              <TaskTypeSelector value={taskType} onChange={handleTypeSelect} existingTaskTypes={existingTaskTypes} />
             </div>
           )}
 

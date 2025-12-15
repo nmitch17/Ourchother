@@ -16,6 +16,7 @@ export { ContractTask } from './types/contract-task'
 export { SocialMediaTask } from './types/social-media-task'
 export { TeamContactsTask } from './types/team-contacts-task'
 export { DocumentReviewTask } from './types/document-review-task'
+export { TextFieldTask } from './types/text-field-task'
 
 // Shared Components
 export { RepeaterField } from './shared/repeater-field'

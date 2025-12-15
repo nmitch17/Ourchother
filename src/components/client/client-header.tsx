@@ -53,32 +53,34 @@ export function ClientHeader({ project, progress, currentMilestone }: ClientHead
           )}
         </div>
 
-        {/* Right: Progress Ring and Focus */}
-        <div className="flex items-center gap-4 sm:flex-shrink-0">
-          <div className="text-right hidden sm:block">
-            {currentMilestone && (
-              <>
-                <p className="text-xs font-medium text-[var(--muted)] uppercase tracking-wide">
-                  Current Focus
-                </p>
-                <p className={`${serif.className} text-sm font-medium mt-0.5`}>
-                  {currentMilestone.name}
-                </p>
-              </>
-            )}
+        {/* Right: Progress Ring and Focus - Only show when there's meaningful data */}
+        {/* {((project.milestones && project.milestones.length > 0) || (project.start_date && project.target_end_date)) && (
+          <div className="flex items-center gap-4 sm:flex-shrink-0">
+            <div className="text-right hidden sm:block">
+              {currentMilestone && (
+                <>
+                  <p className="text-xs font-medium text-[var(--muted)] uppercase tracking-wide">
+                    Current Focus
+                  </p>
+                  <p className={`${serif.className} text-sm font-medium mt-0.5`}>
+                    {currentMilestone.name}
+                  </p>
+                </>
+              )}
+            </div>
+            <ProgressRing
+              progress={progress}
+              size={64}
+              strokeWidth={5}
+              showLabel={false}
+            />
           </div>
-          <ProgressRing
-            progress={progress}
-            size={64}
-            strokeWidth={5}
-            showLabel={false}
-          />
-        </div>
+        )} */}
       </div>
 
       {/* Description below on larger screens */}
       {project.description && (
-        <p className="mt-4 text-base text-[var(--muted)] leading-relaxed max-w-2xl">
+        <p className="mt-4 text-sm text-[var(--muted)] leading-relaxed italic">
           {project.description}
         </p>
       )}

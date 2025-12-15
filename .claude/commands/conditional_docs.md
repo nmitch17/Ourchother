@@ -119,3 +119,15 @@ This prompt helps you determine what documentation you should read based on the 
     - When integrating theme toggle into new pages or components
     - When modifying the proxy/middleware route protection logic
     - When troubleshooting route redirects to /login
+
+- app_docs/feature-task-blocks.md
+  - Conditions:
+    - When working with client tasks or task types
+    - When modifying TaskTypeModal, TaskTypeSelector, or TaskBlockRenderer
+    - When adding new task block types
+    - When implementing task submission or data sync logic
+    - When working with the client portal task completion flow
+    - When modifying the admin notifications system
+    - When working with Discovery Forms or pre-consultation workflows
+    - When troubleshooting task sync to clients/projects tables
+    - When adding framer-motion animations to tasks

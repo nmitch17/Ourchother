@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useRef } from 'react'
 import { Cormorant_Garamond } from 'next/font/google'
+import { motion, AnimatePresence } from 'framer-motion'
 import { Card, CardContent, Badge, Button } from '@/components/ui'
 import { ClientHeader } from './client-header'
-import { ProjectOverview } from './project-overview'
+import { ProjectOverview, BrandInspirationSection } from './project-overview'
 import { TaskBlockCard } from '@/components/task-blocks'
 import { GanttChart } from './gantt-chart'
 import { cn } from '@/lib/utils'
@@ -15,6 +16,15 @@ const serif = Cormorant_Garamond({
   weight: ['400', '500', '600', '700'],
 })
 
+/**
+ * Extract first name from full name
+ */
+function getFirstName(fullName: string | undefined): string {
+  if (!fullName) return 'Your'
+  const parts = fullName.trim().split(/\s+/)
+  return parts[0] || 'Your'
+}
+
 interface Props {
   project: Project
   onUpdate: () => void
@@ -22,6 +32,10 @@ interface Props {
 
 export function ClientDashboard({ project, onUpdate }: Props) {
   const [expandedDeliverables, setExpandedDeliverables] = useState(false)
+  const [completedExpanded, setCompletedExpanded] = useState(false)
+  const [showCelebration, setShowCelebration] = useState(false)
+  // Track how many pending tasks there were before the last submission
+  const previousPendingCountRef = useRef<number | null>(null)
 
   // Sort tasks by sort_order, then split by status
   const sortedTasks = useMemo(() => {
@@ -33,26 +47,43 @@ export function ClientDashboard({ project, onUpdate }: Props) {
   const pendingTasks = sortedTasks.filter(t => t.status === 'pending')
   const completedTasks = sortedTasks.filter(t => t.status === 'completed')
   const blockedTasks = sortedTasks.filter(t => t.status === 'blocked')
-  const hasPendingTasks = pendingTasks.length > 0
+  const allIncompleteTasks = [...blockedTasks, ...pendingTasks]
+  const hasPendingTasks = pendingTasks.length > 0 || blockedTasks.length > 0
+  const allTasksComplete = pendingTasks.length === 0 && blockedTasks.length === 0 && completedTasks.length > 0
 
-  // Calculate project progress
+  // Initialize ref on first render only (not after data refresh)
+  if (previousPendingCountRef.current === null) {
+    previousPendingCountRef.current = pendingTasks.length + blockedTasks.length
+  }
+
+  // Calculate project progress - Priority: milestones > task completion > date-based
   const progress = useMemo(() => {
     const milestones = project.milestones || []
-    if (milestones.length === 0) {
-      // Estimate from dates if no milestones
-      if (project.start_date && project.target_end_date) {
-        const start = new Date(project.start_date).getTime()
-        const end = new Date(project.target_end_date).getTime()
-        const now = Date.now()
-        const total = end - start
-        const elapsed = now - start
-        return Math.max(0, Math.min(100, (elapsed / total) * 100))
-      }
-      return 0
+    const clientTasks = project.client_tasks || []
+
+    // Priority 1: If milestones exist, use milestone completion
+    if (milestones.length > 0) {
+      const completed = milestones.filter(m => m.status === 'complete').length
+      return Math.round((completed / milestones.length) * 100)
     }
 
-    const completed = milestones.filter(m => m.status === 'complete').length
-    return Math.round((completed / milestones.length) * 100)
+    // Priority 2: If tasks exist, use task completion percentage
+    if (clientTasks.length > 0) {
+      const completedCount = clientTasks.filter(t => t.status === 'completed').length
+      return Math.round((completedCount / clientTasks.length) * 100)
+    }
+
+    // Priority 3: Estimate from dates if available
+    if (project.start_date && project.target_end_date) {
+      const start = new Date(project.start_date).getTime()
+      const end = new Date(project.target_end_date).getTime()
+      const now = Date.now()
+      const total = end - start
+      const elapsed = now - start
+      return Math.max(0, Math.min(100, Math.round((elapsed / total) * 100)))
+    }
+
+    return 0
   }, [project])
 
   // Get current milestone
@@ -63,11 +94,23 @@ export function ClientDashboard({ project, onUpdate }: Props) {
 
   const handleTaskSubmit = async (taskId: string, data: TaskResponseData) => {
     try {
+      // Calculate how many incomplete tasks remain BEFORE this submission
+      const currentIncomplete = pendingTasks.length + blockedTasks.length
+
       await fetch(`/api/client-dashboard/${project.slug}/tasks/${taskId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ response_data: data }),
       })
+
+      // If this was the last task (1 remaining -> 0), show celebration
+      if (currentIncomplete === 1) {
+        setShowCelebration(true)
+      }
+
+      // Update the ref to track current state
+      previousPendingCountRef.current = currentIncomplete - 1
+
       onUpdate()
     } catch (err) {
       console.error('Failed to submit task:', err)
@@ -77,31 +120,43 @@ export function ClientDashboard({ project, onUpdate }: Props) {
   return (
     <div className="client-dashboard-gradient min-h-screen">
       {/* Navigation */}
-      <nav className="flex items-center justify-between px-6 py-4 max-w-3xl mx-auto animate-fade-in-up">
+      <nav className="flex items-center justify-between px-6 py-4 max-w-6xl mx-auto animate-fade-in-up">
         <span className="text-lg font-semibold tracking-tight text-[var(--muted)]">
           Ourchother
         </span>
       </nav>
 
-      <main className="max-w-3xl mx-auto px-6 pb-24">
-        {/* Header */}
+      <main className="max-w-6xl mx-auto px-6 pb-24">
+        {/* 1. HEADER - Project name, status, dates, progress ring */}
         <ClientHeader
           project={project}
           progress={progress}
           currentMilestone={currentMilestone}
         />
 
-        {/* Action Required Banner */}
-        {hasPendingTasks && (
+        {/* Celebration Message - Only shown when last task was just completed */}
+        {showCelebration && (
           <div className="mb-6 animate-fade-in-up animation-delay-100">
-            <Card variant="sketch" className="border-[var(--accent)] bg-[var(--accent-light)]">
-              <CardContent className="py-4 px-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-2 h-2 bg-[var(--accent)] rounded-full animate-pulse" />
-                  <span className="font-medium text-[var(--accent-text)]">
-                    {pendingTasks.length} item{pendingTasks.length !== 1 ? 's' : ''} need{pendingTasks.length === 1 ? 's' : ''} your attention
-                  </span>
-                </div>
+            <Card variant="sketch" className="border-green-200 bg-green-50 relative">
+              <button
+                onClick={() => setShowCelebration(false)}
+                className="absolute top-3 right-3 text-green-600 hover:text-green-800 transition-colors"
+                aria-label="Dismiss"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+              <CardContent className="py-8 text-center">
+                <div className="text-4xl mb-3">🎉</div>
+                <h3 className={`${serif.className} text-lg font-semibold text-green-800 mb-2`}>Complete!</h3>
+                <p className="text-sm text-green-700 max-w-md mx-auto">
+                  Thanks for your submission. We will reach out soon to let you know the next steps.
+                  If you have any questions or requests, reach out at{' '}
+                  <a href="mailto:ourchother@gmail.com" className="underline hover:no-underline">
+                    ourchother@gmail.com
+                  </a>
+                </p>
               </CardContent>
             </Card>
           </div>
@@ -109,18 +164,24 @@ export function ClientDashboard({ project, onUpdate }: Props) {
 
         {/* Single Column Layout */}
         <div className="space-y-8">
-          {/* Task Blocks Section */}
-          {(pendingTasks.length > 0 || blockedTasks.length > 0) && (
-            <section className="space-y-4 animate-fade-in-up animation-delay-200">
-              <div>
-                <h2 className={`${serif.className} text-xl font-medium`}>Your Tasks</h2>
-                <p className="text-sm text-[var(--muted)] mt-1">
-                  Complete these to keep your project moving forward
-                </p>
+          {/* 2. TASK CARDS - [Client]'s Tasks section header with inline count */}
+          {hasPendingTasks && (
+            <section className="space-y-4 animate-fade-in-up animation-delay-100">
+              {/* Section header with client name and inline task count */}
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <h2 className={`${serif.className} text-xl font-medium`}>
+                  {getFirstName(project.client?.name)}'s Tasks
+                </h2>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--accent-light)] border border-[var(--accent)]/20">
+                  <span className="w-1.5 h-1.5 bg-[var(--accent)] rounded-full animate-pulse" />
+                  <span className="text-sm font-medium text-[var(--accent-text)]">
+                    {allIncompleteTasks.length} need{allIncompleteTasks.length === 1 ? 's' : ''} attention
+                  </span>
+                </span>
               </div>
 
-              <div className="space-y-4">
-                {blockedTasks.map((task, index) => (
+              <AnimatePresence mode="popLayout">
+                {allIncompleteTasks.map((task, index) => (
                   <TaskBlockCard
                     key={task.id}
                     task={task}
@@ -128,42 +189,48 @@ export function ClientDashboard({ project, onUpdate }: Props) {
                     animationDelay={index * 50}
                   />
                 ))}
-                {pendingTasks.map((task, index) => (
-                  <TaskBlockCard
-                    key={task.id}
-                    task={task}
-                    onSubmit={handleTaskSubmit}
-                    animationDelay={(blockedTasks.length + index) * 50}
-                  />
-                ))}
-              </div>
+              </AnimatePresence>
             </section>
           )}
 
-          {/* Completed Tasks Section */}
-          {completedTasks.length > 0 && (
-            <section className="space-y-4 animate-fade-in-up animation-delay-300">
-              <div className="flex items-center justify-between">
-                <h2 className={`${serif.className} text-lg font-medium text-[var(--muted)]`}>
-                  Completed ({completedTasks.length})
-                </h2>
-              </div>
-
-              <div className="space-y-3">
-                {completedTasks.map((task, index) => (
-                  <TaskBlockCard
-                    key={task.id}
-                    task={task}
-                    onSubmit={handleTaskSubmit}
-                    isCompleted
-                    animationDelay={index * 30}
+          {/* 3. PROJECT ROADMAP - Gantt chart */}
+          {project.milestones && project.milestones.length > 0 && project.start_date && project.target_end_date && (
+            <section className="animate-fade-in-up animation-delay-300">
+              <Card variant="sketch" className="overflow-hidden hover-lift">
+                <div className="p-6 border-b border-[var(--border)]">
+                  <h2 className={`${serif.className} text-lg font-medium`}>Project Roadmap</h2>
+                  <p className="text-sm text-[var(--muted)] mt-1">
+                    Key phases and progress
+                  </p>
+                </div>
+                <CardContent className="pt-8 pb-12">
+                  <GanttChart
+                    milestones={project.milestones}
+                    startDate={project.start_date}
+                    endDate={project.target_end_date}
                   />
-                ))}
-              </div>
+                </CardContent>
+              </Card>
             </section>
           )}
 
-          {/* Project Overview Section */}
+          {/* Simple milestone list if no dates for Gantt */}
+          {project.milestones && project.milestones.length > 0 && (!project.start_date || !project.target_end_date) && (
+            <section className="animate-fade-in-up animation-delay-300">
+              <Card variant="sketch" className="overflow-hidden hover-lift">
+                <div className="p-6">
+                  <h2 className={`${serif.className} text-lg font-medium mb-4`}>Project Timeline</h2>
+                  <div className="space-y-3">
+                    {project.milestones.map((milestone, index) => (
+                      <MilestoneItem key={milestone.id} milestone={milestone} index={index} />
+                    ))}
+                  </div>
+                </div>
+              </Card>
+            </section>
+          )}
+
+          {/* 4. PROJECT DETAILS - Consolidated info cards (Client Info, Budget, Links, Social) */}
           {completedTasks.length > 0 && (
             <section className="pt-6 border-t border-[var(--border)] animate-fade-in-up animation-delay-400">
               <ProjectOverview completedTasks={completedTasks} />
@@ -199,40 +266,63 @@ export function ClientDashboard({ project, onUpdate }: Props) {
             </section>
           )}
 
-          {/* Project Roadmap */}
-          {project.milestones && project.milestones.length > 0 && project.start_date && project.target_end_date && (
+          {/* 5. BRAND & INSPIRATION - Visual assets section */}
+          {completedTasks.length > 0 && (
             <section className="animate-fade-in-up animation-delay-500">
-              <Card variant="sketch" className="overflow-hidden hover-lift">
-                <div className="p-6 border-b border-[var(--border)]">
-                  <h2 className={`${serif.className} text-lg font-medium`}>Project Roadmap</h2>
-                  <p className="text-sm text-[var(--muted)] mt-1">
-                    Key milestones and progress
-                  </p>
-                </div>
-                <CardContent className="pt-8 pb-12">
-                  <GanttChart
-                    milestones={project.milestones}
-                    startDate={project.start_date}
-                    endDate={project.target_end_date}
-                  />
-                </CardContent>
-              </Card>
+              <BrandInspirationSection completedTasks={completedTasks} />
             </section>
           )}
 
-          {/* Simple milestone list if no dates for Gantt */}
-          {project.milestones && project.milestones.length > 0 && (!project.start_date || !project.target_end_date) && (
-            <section className="animate-fade-in-up animation-delay-500">
-              <Card variant="sketch" className="overflow-hidden hover-lift">
-                <div className="p-6">
-                  <h2 className={`${serif.className} text-lg font-medium mb-4`}>Project Milestones</h2>
-                  <div className="space-y-3">
-                    {project.milestones.map((milestone, index) => (
-                      <MilestoneItem key={milestone.id} milestone={milestone} index={index} />
-                    ))}
-                  </div>
+          {/* 6. COMPLETED ARCHIVE - Collapsed by default */}
+          {completedTasks.length > 0 && (
+            <section className="animate-fade-in-up animation-delay-600">
+              <button
+                onClick={() => setCompletedExpanded(!completedExpanded)}
+                className="w-full flex items-center justify-between py-3 px-1 text-left group"
+              >
+                <div className="flex items-center gap-2">
+                  <svg
+                    className={cn(
+                      'w-4 h-4 text-[var(--muted)] transition-transform',
+                      completedExpanded ? 'rotate-90' : ''
+                    )}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
+                  <h2 className={`${serif.className} text-lg font-medium text-[var(--muted)] group-hover:text-[var(--foreground)] transition-colors`}>
+                    Completed ({completedTasks.length})
+                  </h2>
                 </div>
-              </Card>
+                <span className="text-xs text-[var(--muted)]">
+                  {completedExpanded ? 'Hide' : 'Show'}
+                </span>
+              </button>
+
+              <AnimatePresence>
+                {completedExpanded && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-2 mt-2 overflow-hidden"
+                  >
+                    {completedTasks.map((task, index) => (
+                      <TaskBlockCard
+                        key={task.id}
+                        task={task}
+                        onSubmit={handleTaskSubmit}
+                        isCompleted
+                        animationDelay={index * 30}
+                      />
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </section>
           )}
         </div>
@@ -240,7 +330,7 @@ export function ClientDashboard({ project, onUpdate }: Props) {
 
       {/* Footer */}
       <footer className="border-t border-[var(--border)] py-6 animate-fade-in-up animation-delay-600">
-        <div className="max-w-3xl mx-auto px-6 text-center text-sm text-[var(--muted)]">
+        <div className="max-w-4xl mx-auto px-6 text-center text-sm text-[var(--muted)]">
           <span>Questions? Just reach out.</span>
         </div>
       </footer>
@@ -250,7 +340,7 @@ export function ClientDashboard({ project, onUpdate }: Props) {
 
 function MilestoneItem({ milestone, index }: { milestone: Milestone; index: number }) {
   const statusConfig = {
-    upcoming: { icon: '○', color: 'text-[var(--muted)]', bg: '' },
+    upcoming: { icon: '○', color: 'text-[var(--accent)]/70', bg: '' },
     in_progress: { icon: '◉', color: 'text-[var(--accent)]', bg: 'bg-[var(--accent-light)]' },
     complete: { icon: '✓', color: 'text-[#3d6b4f]', bg: '' },
     blocked: { icon: '!', color: 'text-[#b54a3c]', bg: 'bg-red-50' },

@@ -25,14 +25,16 @@ const taskTypeIconMap: Record<string, string> = {
 interface TaskTypeSelectorProps {
   value: ClientTaskType
   onChange: (type: ClientTaskType) => void
+  existingTaskTypes?: ClientTaskType[]
 }
 
-export function TaskTypeSelector({ value, onChange }: TaskTypeSelectorProps) {
+export function TaskTypeSelector({ value, onChange, existingTaskTypes = [] }: TaskTypeSelectorProps) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
       {TASK_TYPE_METADATA.map((meta) => {
         const iconName = taskTypeIconMap[meta.icon] || 'file-document'
         const isSelected = value === meta.type
+        const isAlreadyAdded = existingTaskTypes.includes(meta.type)
 
         return (
           <button
@@ -40,12 +42,20 @@ export function TaskTypeSelector({ value, onChange }: TaskTypeSelectorProps) {
             type="button"
             onClick={() => onChange(meta.type)}
             className={cn(
-              'flex flex-col items-center gap-2 p-4 rounded-lg border transition-all text-center',
+              'relative flex flex-col items-center gap-2 p-4 rounded-lg border transition-all text-center',
               isSelected
                 ? 'border-[var(--accent)] bg-[var(--accent-light)] text-[var(--accent-text)]'
+                : isAlreadyAdded
+                ? 'border-green-300/50 hover:border-[var(--accent)] hover:bg-[var(--accent-light)]/30'
                 : 'border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--accent-light)]/30'
             )}
           >
+            {/* Added indicator */}
+            {isAlreadyAdded && !isSelected && (
+              <span className="absolute top-1.5 right-1.5 text-[9px] font-medium text-green-600 bg-green-50 px-1 py-0.5 rounded">
+                Added
+              </span>
+            )}
             <div
               className={cn(
                 'w-10 h-10 rounded-lg flex items-center justify-center',
