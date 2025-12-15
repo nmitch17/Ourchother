@@ -42,6 +42,7 @@ export function TaskTypeModal({ projectId, task, onClose, onSaved, existingTaskT
     if (!isEditing && !formData.title && taskType !== 'blank') {
       const typeLabels: Record<ClientTaskType, string> = {
         blank: 'New Task',
+        text_field: 'Provide Information',
         url: 'Provide URL',
         budget: 'Select Budget Range',
         client_info: 'Provide Contact Information',
@@ -208,7 +209,7 @@ export function TaskTypeModal({ projectId, task, onClose, onSaved, existingTaskT
               />
 
               <div className="flex justify-between pt-4">
-                <Button variant="outline" onClick={() => setStep('type')}>
+                <Button variant="secondary" onClick={() => setStep('type')}>
                   <Icon name="chevron-left" className="w-4 h-4 mr-1" />
                   Back
                 </Button>
@@ -305,13 +306,13 @@ export function TaskTypeModal({ projectId, task, onClose, onSaved, existingTaskT
                     Delete
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={() => setStep('config')}>
+                  <Button variant="secondary" onClick={() => setStep('config')}>
                     <Icon name="chevron-left" className="w-4 h-4 mr-1" />
                     Back
                   </Button>
                 )}
                 <div className="flex gap-2">
-                  <Button variant="outline" onClick={onClose}>
+                  <Button variant="secondary" onClick={onClose}>
                     Cancel
                   </Button>
                   <Button onClick={handleSubmit} disabled={saving || !formData.title}>

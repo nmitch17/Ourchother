@@ -49,7 +49,7 @@ export function RepeaterField<T>({
       {canAddMore && (
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={onAdd}
           className="mt-2"

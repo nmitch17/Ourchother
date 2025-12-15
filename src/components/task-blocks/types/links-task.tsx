@@ -9,6 +9,7 @@ interface LinksTaskProps {
   task: ClientTask
   onSubmit: (data: LinksTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function LinksTask({ task, onSubmit, isSubmitting }: LinksTaskProps) {
@@ -114,7 +115,7 @@ export function LinksTask({ task, onSubmit, isSubmitting }: LinksTaskProps) {
         {links.length < MAX_REPEATER_ITEMS && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={addLink}
           >

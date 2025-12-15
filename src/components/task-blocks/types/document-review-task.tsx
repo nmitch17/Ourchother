@@ -9,6 +9,7 @@ interface DocumentReviewTaskProps {
   task: ClientTask
   onSubmit: (data: DocumentReviewTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function DocumentReviewTask({ task, onSubmit, isSubmitting }: DocumentReviewTaskProps) {

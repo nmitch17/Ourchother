@@ -10,6 +10,7 @@ interface InspirationTaskProps {
   task: ClientTask
   onSubmit: (data: InspirationTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function InspirationTask({ task, onSubmit, isSubmitting }: InspirationTaskProps) {
@@ -128,7 +129,7 @@ export function InspirationTask({ task, onSubmit, isSubmitting }: InspirationTas
         {links.length < MAX_REPEATER_ITEMS && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={addLink}
           >

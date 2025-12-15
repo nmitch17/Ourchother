@@ -8,6 +8,7 @@ interface ProjectInfoTaskProps {
   task: ClientTask
   onSubmit: (data: ProjectInfoTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function ProjectInfoTask({ task, onSubmit, isSubmitting }: ProjectInfoTaskProps) {

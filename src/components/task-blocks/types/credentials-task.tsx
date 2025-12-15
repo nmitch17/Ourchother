@@ -9,6 +9,7 @@ interface CredentialsTaskProps {
   task: ClientTask
   onSubmit: (data: CredentialsTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function CredentialsTask({ task, onSubmit, isSubmitting }: CredentialsTaskProps) {
@@ -143,7 +144,7 @@ export function CredentialsTask({ task, onSubmit, isSubmitting }: CredentialsTas
         {credentials.length < MAX_REPEATER_ITEMS && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={addCredential}
           >

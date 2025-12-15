@@ -9,6 +9,7 @@ interface TeamContactsTaskProps {
   task: ClientTask
   onSubmit: (data: TeamContactsTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function TeamContactsTask({ task, onSubmit, isSubmitting }: TeamContactsTaskProps) {
@@ -133,7 +134,7 @@ export function TeamContactsTask({ task, onSubmit, isSubmitting }: TeamContactsT
         {contacts.length < MAX_REPEATER_ITEMS && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={addContact}
           >

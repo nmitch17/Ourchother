@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Cormorant_Garamond } from 'next/font/google'
 import { Card, CardHeader, CardContent, Badge, Button } from '@/components/ui'
 import { formatDate, formatRelativeTime, formatCurrency } from '@/lib/utils'
-import type { Project, Task, Milestone, ClientTask, AdminNotification } from '@/types'
+import type { Project, AdminNotification } from '@/types'
 
 const serif = Cormorant_Garamond({
   subsets: ['latin'],
@@ -18,6 +18,7 @@ const statusVariant = {
   on_hold: 'warning',
   completed: 'default',
   cancelled: 'error',
+  archived: 'default',
 } as const
 
 interface InboxItem {
@@ -37,37 +38,34 @@ export default function DashboardPage() {
   const [inboxItems, setInboxItems] = useState<InboxItem[]>([])
 
   useEffect(() => {
+    const fetchProjects = async () => {
+      try {
+        const res = await fetch('/api/projects')
+        const { data } = await res.json()
+        setProjects(data || [])
+        return data
+      } catch (err) {
+        console.error('Failed to fetch projects:', err)
+        return []
+      }
+    }
+
+    const fetchNotifications = async () => {
+      try {
+        const res = await fetch('/api/admin/notifications?unread_only=true&limit=10')
+        const { data } = await res.json()
+        setNotifications(data || [])
+        return data || []
+      } catch (err) {
+        console.error('Failed to fetch notifications:', err)
+        return []
+      }
+    }
+
     Promise.all([fetchProjects(), fetchNotifications()]).then(() => {
       setLoading(false)
     })
   }, [])
-
-  const fetchProjects = async () => {
-    try {
-      const res = await fetch('/api/projects')
-      const { data } = await res.json()
-      setProjects(data || [])
-      return data
-    } catch (err) {
-      console.error('Failed to fetch projects:', err)
-      return []
-    }
-  }
-
-  const fetchNotifications = async () => {
-    try {
-      const res = await fetch('/api/admin/notifications?unread_only=true&limit=10')
-      const { data } = await res.json()
-      setNotifications(data || [])
-
-      // Build inbox items from both submissions and notifications
-      // We'll update inboxItems after both fetches complete
-      return data || []
-    } catch (err) {
-      console.error('Failed to fetch notifications:', err)
-      return []
-    }
-  }
 
   // Build inbox items from notifications
   useEffect(() => {

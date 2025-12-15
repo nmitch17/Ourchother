@@ -9,6 +9,7 @@ interface ContractTaskProps {
   task: ClientTask
   onSubmit: (data: ContractTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function ContractTask({ task, onSubmit, isSubmitting }: ContractTaskProps) {

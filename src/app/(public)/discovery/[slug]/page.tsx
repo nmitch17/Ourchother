@@ -223,7 +223,7 @@ export default function DiscoveryFormPage({ params }: Props) {
         {/* Navigation */}
         <div className="mt-6 flex items-center justify-between animate-fade-in-up animation-delay-300">
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={() => setCurrentStep((prev) => prev - 1)}
             disabled={currentStep === 0}
           >
@@ -247,7 +247,7 @@ export default function DiscoveryFormPage({ params }: Props) {
             </Button>
           ) : (
             <Button
-              variant="outline"
+              variant="secondary"
               onClick={() => setCurrentStep((prev) => prev + 1)}
               disabled={currentStep === form.tasks.length - 1}
             >

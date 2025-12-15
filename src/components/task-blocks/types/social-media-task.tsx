@@ -21,6 +21,7 @@ interface SocialMediaTaskProps {
   task: ClientTask
   onSubmit: (data: SocialMediaTaskResponse) => Promise<void>
   isSubmitting?: boolean
+  inlineLayout?: boolean
 }
 
 export function SocialMediaTask({ task, onSubmit, isSubmitting }: SocialMediaTaskProps) {
@@ -117,7 +118,7 @@ export function SocialMediaTask({ task, onSubmit, isSubmitting }: SocialMediaTas
         {accounts.length < MAX_REPEATER_ITEMS && (
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={addAccount}
           >

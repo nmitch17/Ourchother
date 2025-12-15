@@ -105,7 +105,7 @@ export async function POST(
     }
 
     // Extract project info from responses
-    let projectData = {
+    const projectData = {
       name: submission.form?.name || 'New Project',
       description: null as string | null,
       start_date: null as string | null,
